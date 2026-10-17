@@ -2,9 +2,30 @@ from django.db import models
 
 
 # Create your models here.
+class ArchiveCounter(models.Model):
+    name = models.CharField(
+        max_length=25,
+        unique=True,
+        verbose_name="Название счётчика",
+    )
+
+    last_number = models.PositiveIntegerField(
+        default=0,
+        verbose_name="Последний выданный номер",
+    )
+
+    class Meta:
+        verbose_name = "Счётчик архива"
+        verbose_name_plural = "Счётчики архива"
+
+    def __str__(self):
+        return f"{self.name}: {self.last_number}"
+
+
 class Object(models.Model):
     class Status(models.TextChoices):
         DRAFT = "draft", "Черновик"
+        REGISTERED = "registered", "Зарегистрирован"
         ARCHIVED = "archived", "Архивный"
 
     author = models.ForeignKey(
@@ -27,6 +48,9 @@ class Object(models.Model):
     personal_number = models.CharField(
         max_length=10,
         unique=True,
+        default=None,
+        blank=True,
+        null=True,
         verbose_name="Личный номер",
     )
 
