@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from .models import Object, Media, Artifact, Visualization, Transcript
+from .services import register_object
 
 
 # Register your models here.
@@ -25,10 +26,57 @@ class ObjectAdmin(admin.ModelAdmin):
         "fixation_date",
     )
 
+    fieldsets = (
+        ("Основная информация", {
+            "fields": (
+                "title",
+                "description",
+                "author",
+            ),
+        }),
+        ("Архивные данные", {
+            "fields": (
+                "personal_number",
+                "status",
+                "fixation_date",
+                "updated_at",
+            ),
+        }),
+    )
+
     readonly_fields = (
         "fixation_date",
         "updated_at",
+        "personal_number",
+        "status",
     )
+
+    @admin.action(description="Зарегистрировать выбранные объекты")
+    def register_selected_objects(self, request, queryset):
+        success_count = 0
+        errors = []
+
+        for obj in queryset:
+            try:
+                register_object(obj.pk)
+                success_count += 1
+            except ValueError as error:
+                errors.append(f"{obj}: {error}")
+
+        if success_count:
+            self.message_user(
+                request,
+                f"Успешно зарегистрировано объектов: {success_count}.",
+            )
+
+        if errors:
+            self.message_user(
+                request,
+                "Ошибки регистрации: " + "; ".join(errors),
+                level="ERROR",
+            )
+
+    actions = ["register_selected_objects"]
 
 
 @admin.register(Media)
