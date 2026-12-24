@@ -1,10 +1,39 @@
 from django.contrib import admin
 
-from .models import Object, Media, Artifact, Visualization, Transcript
+from .models import (
+    Archive,
+    Object,
+    Media,
+    Artifact,
+    Visualization,
+    Transcript,
+    Membership
+)
+
 from .services import register_object
 
 
-# Register your models here.
+@admin.register(Archive)
+class ArchiveAdmin(admin.ModelAdmin):
+    list_display = (
+        "title",
+        "created_by",
+        "created_at",
+        "status",
+    )
+    search_fields = (
+        "title",
+        "created_by__personal_number",
+    )
+    list_filter = (
+        "status",
+        "created_at",
+    )
+    readonly_fields = (
+        "created_at",
+    )
+
+
 @admin.register(Object)
 class ObjectAdmin(admin.ModelAdmin):
     list_display = (
@@ -151,4 +180,27 @@ class TranscriptAdmin(admin.ModelAdmin):
 
     filter_horizontal = (
         "objects",
+    )
+
+
+@admin.register(Membership)
+class MembershipAdmin(admin.ModelAdmin):
+    list_display = (
+        "archive",
+        "subject",
+        "role",
+        "status",
+        "can_manage_standing_permissions",
+    )
+
+    list_filter = (
+        "role",
+        "status",
+    )
+
+    search_fields = (
+        "archive__title",
+        "subject__personal_number",
+        "subject__last_name",
+        "subject__first_name",
     )

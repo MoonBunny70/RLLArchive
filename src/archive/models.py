@@ -3,10 +3,11 @@ from django.db import models
 
 # Create your models here.
 class ArchiveCounter(models.Model):
-    name = models.CharField(
-        max_length=25,
-        unique=True,
-        verbose_name="Название счётчика",
+    archive = models.OneToOneField(
+        "archive.Archive",
+        on_delete=models.PROTECT,
+        related_name="counter",
+        verbose_name="Архив",
     )
 
     last_number = models.PositiveIntegerField(
@@ -19,7 +20,46 @@ class ArchiveCounter(models.Model):
         verbose_name_plural = "Счётчики архива"
 
     def __str__(self):
-        return f"{self.name}: {self.last_number}"
+        return f"{self.archive}: {self.last_number}"
+
+
+class Archive(models.Model):
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Активный"
+        ARCHIVED = "archived", "Архивный"
+
+    title = models.CharField(
+        max_length=30,
+        verbose_name="Название архива",
+    )
+    description = models.TextField(
+        blank=True,
+        verbose_name="Описание",
+    )
+    created_by = models.ForeignKey(
+        "accounts.Subject",
+        on_delete=models.PROTECT,
+        related_name="created_archives",
+        verbose_name="Создатель архива",
+    )
+    created_at = models.DateField(
+        auto_now_add=True,
+        verbose_name="Дата создания"
+    )
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.ACTIVE,
+        verbose_name="Статус",
+    )
+
+    class Meta:
+        verbose_name = "Архив"
+        verbose_name_plural = "Архивы"
+        ordering = ["title"]
+
+    def __str__(self):
+        return self.title
 
 
 class Object(models.Model):
@@ -34,12 +74,17 @@ class Object(models.Model):
         related_name="created_objects",
         verbose_name="Автор записи",
     )
+    archive = models.ForeignKey(
+        "archive.Archive",
+        on_delete=models.PROTECT,
+        related_name="archive_objects",
+        verbose_name="Архив",
+    )
 
     fixation_date = models.DateTimeField(
         auto_now_add=True,
         verbose_name="Дата фиксации",
     )
-
     updated_at = models.DateTimeField(
         auto_now=True,
         verbose_name="Дата последнего изменения",
@@ -47,7 +92,7 @@ class Object(models.Model):
 
     personal_number = models.CharField(
         max_length=10,
-        unique=True,
+        # unique=True,
         default=None,
         blank=True,
         null=True,
@@ -58,7 +103,6 @@ class Object(models.Model):
         max_length=20,
         verbose_name="Название",
     )
-
     description = models.TextField(
         verbose_name="Описание",
     )
@@ -74,6 +118,12 @@ class Object(models.Model):
         verbose_name = 'Объект'
         verbose_name_plural = 'Объекты'
         ordering = ['personal_number', 'title']
+        constraints = [
+            models.UniqueConstraint(
+                fields=["archive", "personal_number"],
+                name="unique_object_number_per_archive",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.personal_number}: {self.title}"
@@ -229,3 +279,66 @@ class Transcript(models.Model):
 
     def __str__(self):
         return self.name
+
+
+# Участие в архиве
+class Membership(models.Model):
+    class Role(models.TextChoices):
+        SENIOR = "senior", "Старший держатель"
+        JUNIOR = "junior", "Младший держатель"
+        OBSERVER = "observer", "Наблюдатель"
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Активный"
+        SUSPENDED = "suspended", "Доступ приостановлен"
+        ENDED = "ended", "Участие завершено"
+
+    archive = models.ForeignKey(
+        "archive.Archive",
+        on_delete=models.PROTECT,
+        related_name="archive_memberships",
+        verbose_name="Архив",
+    )
+    subject = models.ForeignKey(
+        "accounts.Subject",
+        on_delete=models.PROTECT,
+        related_name="archive_memberships",
+        verbose_name="Участник"
+    )
+
+    role = models.CharField(
+        max_length=10,
+        choices=Role.choices,
+        default=Role.OBSERVER,
+        verbose_name="Роль",
+    )
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.ACTIVE,
+        verbose_name="Статус участия",
+    )
+
+    joined_at = models.DateField(
+        auto_now_add=True,
+        verbose_name="Дата вступления"
+    )
+
+    can_manage_standing_permissions = models.BooleanField(
+        default=False,
+        verbose_name="Может управлять постоянными разрешениями",
+    )
+
+    class Meta:
+        verbose_name = "Участие в архиве"
+        verbose_name_plural = "Участие в архивах"
+        # Уникальность значения полей в БД
+        constraints = [
+            models.UniqueConstraint(
+                fields=["archive", "subject"],
+                name="unique_archive_subject_membership"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.subject} | {self.archive} | Функция нахождения роли"
