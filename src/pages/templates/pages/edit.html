@@ -5,11 +5,12 @@
   <h2>{{ title }}</h2>
   {% if hint %}<div class="note">{{ hint }}</div>{% endif %}
   {% if form.avatar and user.subject.avatar %}<img class="portrait" src="{% url 'avatar' %}" alt="Текущее фото">{% endif %}
+  {% if form.photo and form.instance.pk and form.instance.photo and not form.existing %}<img class="thumb" src="{% url 'cover' form.instance.pk %}" alt="Текущее фото объекта">{% endif %}
   <form method="post" class="edit" enctype="multipart/form-data">
     {% csrf_token %}
     {% include 'pages/fields.html' %}
     <div class="actions">
-      <button class="action go">Сохранить</button>
+      <button class="action go">{{ submit }}</button>
       <a class="action" href="{{ back }}">Отмена</a>
     </div>
   </form>

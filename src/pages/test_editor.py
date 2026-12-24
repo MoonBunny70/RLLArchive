@@ -74,7 +74,7 @@ class WebEditorTests(TestCase):
         obj = self.draft()
         p = obj.pk
         self.assertContains(self.client.get("/archive/"), "Первые шаги")
-        self.assertContains(self.client.get(reverse("workspace", args=[p])), "Личный черновик")
+        self.assertContains(self.client.get(reverse("workspace", args=[p])), "Шаг 2 из 2")
         self.send("workspace", p)
         obj.refresh_from_db()
         self.assertEqual(obj.status, "draft")
@@ -107,7 +107,7 @@ class WebEditorTests(TestCase):
     def test_permissions(self):
         obj = self.draft()
         a = self.archive.pk
-        self.send("members", a, username="friend", number=self.friend.personal_number, role="observer")
+        Membership.objects.create(archive=self.archive, subject=self.friend, role="observer")
         member = Membership.objects.get(subject=self.friend)
         self.client.force_login(self.friend.user)
         self.assertNotContains(self.client.get("/archive/"), "Первые шаги")
@@ -120,6 +120,10 @@ class WebEditorTests(TestCase):
         self.assertContains(self.client.get("/archive/"), "Новый объект")
         self.send("object_new", a, title="Другое", description="Текст", author=self.author.pk)
         self.assertEqual(Object.objects.get(title="Другое").author, self.friend)
+        self.assertEqual(self.client.get(reverse("workspace", args=[obj.pk])).status_code, 200)
+        self.assertEqual(self.client.post(reverse("object_delete", args=[obj.pk])).status_code, 404)
+        obj.status = "registered"
+        obj.save()
         for route in ("workspace", "object_edit", "object_delete"):
             self.assertEqual(self.client.post(reverse(route, args=[obj.pk])).status_code, 404)
         self.assertEqual(self.client.post(reverse("part_new", args=[obj.pk, "media"])).status_code, 404)

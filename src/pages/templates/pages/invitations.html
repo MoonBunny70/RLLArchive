@@ -1,0 +1,26 @@
+{% extends 'pages/base.html' %}
+{% block content %}
+<div class="doc">
+  <a class="mono" href="{% url 'members' archive.pk %}">← Участники и права</a>
+  <h2>Приглашения · {{ archive.title }}</h2>
+  {% if link %}
+    <div class="note"><label>Скопируйте приватную ссылку сейчас. Повторно она не показывается.
+      <input readonly value="{{ link }}" id="invite-link"></label>
+      <button type="button" class="action" id="copy-invite">Скопировать</button>
+    </div>
+  {% endif %}
+  <p>Без привязки к логину ссылкой сможет воспользоваться первый получатель. Для почтового приглашения нужен аккаунт с указанным адресом.</p>
+  <form method="post" class="edit">{% csrf_token %}
+    {% include 'pages/fields.html' %}
+    <button class="action go">Создать приглашение</button>
+  </form>
+  <h3>История приглашений</h3>
+  {% for item in rows %}
+    <div class="line"><small>№ {{ item.pk }} · {{ item.get_status_display }} · {{ item.get_role_display }}</small>
+      {{ item.email|default:"Ссылка" }} {% if item.recipient %} · {{ item.recipient.personal_number }}{% endif %}
+      · Срок до {{ item.expires_at|date:"d.m.Y H:i" }}
+      {% if item.status == 'pending' %}<form method="post" action="{% url 'cancel_invite' archive.pk item.pk %}">{% csrf_token %}<button class="danger">Отменить приглашение</button></form>{% endif %}
+    </div>
+  {% empty %}<p>Приглашений пока нет.</p>{% endfor %}
+</div>
+{% endblock %}

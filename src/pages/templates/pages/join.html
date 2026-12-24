@@ -1,0 +1,23 @@
+{% extends 'pages/base.html' %}
+{% block content %}
+<div class="doc">
+{% if item %}
+  <small>Приглашение · {{ item.get_role_display }}</small>
+  <h2>{{ item.archive.title }}</h2>
+  <p>{{ item.sender.first_name }} приглашает вас в архив. Срок действия до {{ item.expires_at|date:"d.m.Y H:i" }}.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="invitation" value="{{ item.pk }}">
+    {% if item.guest %}
+      <div class="note">В этом архиве вы займёте место субъекта {{ item.guest.personal_number }} ({{ item.guest.first_name }} {{ item.guest.last_name }}) в связанных событиях. Ваш личный номер останется прежним.</div>
+      <label><input type="checkbox" name="confirm_guest" required> Подтверждаю, что это я</label>
+      <label>Текущий пароль<input type="password" name="password" autocomplete="current-password" required></label>
+    {% endif %}
+    <div class="tools"><button class="action go" name="action" value="accept">Принять приглашение</button>
+      <button class="action" name="action" value="decline" formnovalidate>Отказаться</button></div>
+  </form>
+{% else %}
+  <h2>Приглашение в архив</h2><p>Войдите или зарегистрируйтесь, чтобы проверить приглашение и принять его.</p>
+  <div class="tools"><a class="action go" href="{% url 'login' %}?next={% url 'accept_invite' %}">Войти</a>
+    <a class="action" href="{% url 'register' %}">Регистрация</a></div>
+{% endif %}
+</div>
+{% endblock %}

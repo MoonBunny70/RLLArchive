@@ -125,7 +125,7 @@ class ObjectAdmin(ArchiveStaff):
                 "title",
                 "description",
                 "archive", "author", "participants", "event_date",
-                "related_objects", "recommendations",
+                "related_objects", "recommendations", "photo", "danger", "open_proposals",
             ),
         }),
         ("Архивные данные", {

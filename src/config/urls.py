@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth
 from django.urls import path
 
-from pages import editor, views
+from pages import editor, views, collaboration as team
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -30,4 +30,18 @@ urlpatterns = [
     path("objects/<int:pk>/<str:kind>/new/", editor.part_edit, name="part_new"),
     path("objects/<int:pk>/<str:kind>/<int:item_id>/edit/", editor.part_edit, name="part_edit"),
     path("objects/<int:pk>/<str:kind>/<int:item_id>/delete/", editor.part_delete, name="part_delete"),
+    path("join/<str:token>/", team.join, name="join"),
+    path("invitation/", team.landing, name="accept_invite"),
+    path("archives/<int:pk>/invite/", team.invitations, name="invitations"),
+    path("archives/<int:pk>/invite/<int:iid>/cancel/", team.cancel_invite, name="cancel_invite"),
+    path("archives/<int:pk>/permissions/", team.permissions, name="permissions"),
+    path("archives/<int:pk>/requests/", team.requests_page, name="requests"),
+    path("archives/<int:pk>/requests/<int:rid>/", team.decide, name="decide"),
+    path("archives/<int:pk>/files/<int:aid>/", team.attachment, name="attachment"),
+    path("archives/<int:pk>/propose/<str:action>/", team.propose, name="propose"),
+    path("archives/<int:pk>/propose/<str:action>/<int:target_id>/", team.propose, name="propose_edit"),
+    path("archives/<int:pk>/people/", views.people, name="people"),
+    path("archive/<int:pk>/person/<int:sid>/", views.person, name="person"),
+    path("archive/<int:pk>/person/<int:sid>/avatar/", views.person_avatar, name="person_avatar"),
+    path("objects/<int:pk>/photo/", views.cover, name="cover"),
 ]

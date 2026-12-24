@@ -3,7 +3,7 @@
 <div class="doc">
   <a class="mono" href="{% url 'archive' %}">← Архивы</a>
   <h2>{{ archive.title }}</h2>
-  <div class="note">Наблюдатели читают зарегистрированные досье. Младшие держатели также создают свои записи и управляют ими. Старший держатель дополнительно управляет архивом и доступом.</div>
+  <div class="note">Наблюдатели читают досье и могут отправлять запросы. Держатели редактируют черновики и рассматривают запросы. Старший держатель дополнительно управляет архивом и доступом.</div>
   {% for m in people %}
     <div class="line">
       <small>{{ m.subject.personal_number }} · {{ m.get_status_display }}</small>
@@ -31,14 +31,11 @@
       {% endif %}
     </div>
   {% endfor %}
-  <section class="block">
-    <h3>Дать доступ к архиву</h3>
-    <p class="hint">Логин и номер указаны в профиле участника. Доступ откроется сразу после добавления.</p>
-    <form method="post" class="edit">{% csrf_token %}
-      {% include 'pages/fields.html' %}
-      <button class="action go">Добавить участника</button>
-    </form>
-  </section>
+  <div class="tools">
+    <a class="action go" href="{% url 'invitations' archive.pk %}">Пригласить участника</a>
+    <a class="action" href="{% url 'permissions' archive.pk %}">Постоянные разрешения</a>
+    <a class="action" href="{% url 'requests' archive.pk %}">Запросы</a>
+  </div>
   <section class="block">
     <h3>Добавить субъекта без аккаунта</h3>
     <p class="hint">Его можно указать в событии. Войти на сайт он не сможет.</p>

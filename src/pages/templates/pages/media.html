@@ -1,0 +1,5 @@
+{% if item.media_type == 'image' %}
+  <button class="preview" type="button"><img src="{% url 'media' item.pk %}" loading="lazy" alt="{{ item.personal_number }}"> {{ item.personal_number }} · Изображение</button>
+{% else %}
+  <a href="{% url 'media' item.pk %}">{{ item.personal_number }} · {{ item.get_media_type_display }} ↗</a>
+{% endif %}

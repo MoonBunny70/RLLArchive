@@ -16,7 +16,8 @@ from django.views.decorators.http import require_http_methods, require_POST
 from accounts.models import Subject
 from archive.models import Archive, Artifact, Media, Membership, Object, Transcript, Visualization
 from archive.services import create_archive, register_object
-from .editor_forms import (ArchiveForm, ArtifactForm, GuestForm, MediaForm, MemberForm,
+from . import workflow as wf
+from .editor_forms import (ArchiveForm, ArtifactForm, GuestForm, MediaForm,
                            ObjectForm, ProfileForm, TranscriptForm, VisualizationForm)
 
 
@@ -35,32 +36,39 @@ def protected(view):
     return wrapped
 
 
-def access(request, archive_id, *, senior=False):
+def access(request, archive_id, *, senior=False, read=False):
     archives = Archive.objects
     if request.method == "POST":
         archives = archives.select_for_update()
     archive = get_object_or_404(archives, pk=archive_id, status="active")
     membership = get_object_or_404(Membership, archive=archive, subject=request.person, status="active")
-    if not membership.can_write or (senior and membership.role != "senior"):
+    request.member = membership
+    if (not read and not membership.can_write) or (senior and membership.role != "senior"):
         raise PermissionDenied
     return archive
 
 
 def owned(request, pk):
-    items = Object.objects.filter(author=request.person, status__in=["draft", "registered"])
-    archive = access(request, get_object_or_404(items, pk=pk).archive_id)
+    items = Object.objects.filter(status__in=["draft", "registered"])
+    archive = access(request, get_object_or_404(items, pk=pk).archive_id, read=True)
     if request.method == "POST":
         items = items.select_for_update()
-    return get_object_or_404(items, pk=pk, archive=archive)
+    obj = get_object_or_404(items, pk=pk, archive=archive)
+    if obj.status == "registered":
+        if not request.member.can_write or obj.author_id != request.person.pk:
+            raise Http404
+    elif obj.author_id != request.person.pk and not request.member.can_write:
+        raise Http404
+    return obj
 
 
 def payload(request):
     return request.POST if request.method == "POST" else None
 
 
-def editor(request, title, form, back, hint=""):
+def editor(request, title, form, back, hint="", *, submit="Сохранить", group=None):
     return render(request, "pages/edit.html", {
-        "title": title, "form": form, "back": back, "hint": hint,
+        "title": title, "form": form, "back": back, "hint": hint, "submit": submit, "group": group,
     })
 
 
@@ -74,7 +82,7 @@ def discard(field):
     name, storage = field.name, field.storage
 
     def cleanup():
-        if not (Subject.objects.filter(avatar=name).exists() or Media.objects.filter(file=name).exists()):
+        if not (Subject.objects.filter(avatar=name).exists() or Media.objects.filter(file=name).exists() or Object.objects.filter(photo=name).exists()):
             storage.delete(name)
 
     if name:
@@ -149,25 +157,13 @@ def archive_delete(request, pk):
 @protected
 def members(request, pk):
     archive = access(request, pk, senior=True)
-    guest = request.POST.get("mode") == "guest"
-    form = MemberForm(None if guest else payload(request))
-    guest_form = GuestForm(payload(request) if guest else None)
+    guest_form = GuestForm(payload(request))
     if guest_form.is_valid():
         Membership.objects.create(archive=archive, subject=guest_form.save())
         messages.success(request, "Субъект создан без аккаунта.")
         return redirect("members", pk)
-    if form.is_valid():
-        membership, created = Membership.objects.get_or_create(
-            archive=archive, subject=form.person, defaults={"role": form.cleaned_data["role"]})
-        if created or membership.status == "ended":
-            membership.role = form.cleaned_data["role"]
-            membership.status = "active"
-            membership.save(update_fields=["role", "status"])
-            messages.success(request, "Участник добавлен.")
-            return redirect("members", pk)
-        form.add_error(None, "Участник уже есть в архиве.")
     return render(request, "pages/members.html", {
-        "title": "Участники", "archive": archive, "form": form, "guest_form": guest_form,
+        "title": "Участники", "archive": archive, "guest_form": guest_form,
         "people": archive.archive_memberships.exclude(status="ended").select_related("subject"),
     })
 
@@ -179,6 +175,9 @@ def member_change(request, pk, mid):
     item = get_object_or_404(archive.archive_memberships.exclude(role="senior"), pk=mid,
                              status__in=["active", "suspended"])
     action = request.POST.get("action")
+    if action in ("ended", "junior", "observer", "transfer") and action != item.role:
+        if action != "transfer":
+            wf.invalidate(item, request.person)
     if action in ("junior", "observer"):
         item.role = action
         item.can_manage_standing_permissions = False
@@ -187,8 +186,11 @@ def member_change(request, pk, mid):
     elif (action == "transfer" and item.status == "active" and item.subject.status == "active"
           and item.subject.user_id and item.subject.user.is_active
           and request.user.check_password(request.POST.get("password", ""))):
+        wf.invalidate(item, request.person)
+        wf.invalidate(request.member, request.person)
         archive.archive_memberships.filter(subject=request.person).update(
             role="junior", can_manage_standing_permissions=False)
+        wf.audit(request.person, archive, "Передача управления", item, item.subject)
         item.role = "senior"
         item.save(update_fields=["role"])
         messages.success(request, "Управление архивом передано.")
@@ -197,6 +199,8 @@ def member_change(request, pk, mid):
         messages.error(request, "Действие недоступно. Для передачи прав проверьте пароль.")
         return redirect("members", pk)
     item.save(update_fields=["role", "status", "can_manage_standing_permissions"])
+    wf.audit(request.person, archive, "Членство · " + item.get_role_display() + " · " + item.get_status_display(),
+             item, item.subject)
     messages.success(request, "Права участника обновлены.")
     return redirect("members", pk)
 
@@ -204,23 +208,38 @@ def member_change(request, pk, mid):
 @protected
 def object_edit(request, archive_id=None, pk=None):
     if pk is None:
-        obj = Object(archive=access(request, archive_id), author=request.person)
+        archive = access(request, archive_id, read=True)
+        if not wf.allowed(request.member, "draft"):
+            raise PermissionDenied
+        obj = Object(archive=archive, author=request.person)
         back = reverse("archive")
     else:
         obj = owned(request, pk)
-        back = reverse("workspace", args=[obj.pk])
-    form = ObjectForm(payload(request), instance=obj)
+        back = reverse("detail" if obj.status == "registered" else "workspace", args=[obj.pk])
+    old = obj.photo
+    form = ObjectForm(payload(request), request.FILES or None, instance=obj)
+    if obj.author_id != request.person.pk:
+        form.fields.pop("open_proposals", None)
     if form.is_valid():
         form.save()
+        if old.name and old.name != obj.photo.name:
+            discard(old)
         messages.success(request, "Данные объекта сохранены.")
+        if obj.status == "registered":
+            return redirect("detail", obj.pk)
         return redirect("workspace", obj.pk)
     return editor(request, "Изменить объект" if pk else "Новый объект", form, back,
-                  f"Архив «{obj.archive.title}». Участников можно выбрать и после сохранения черновика.")
+                  f"Архив «{obj.archive.title}». " + ("Изменения вступят в силу после сохранения." if pk else
+                  "Шаг 1 из 2. Создайте первичный черновик с названием, описанием и участниками. "
+                  "На втором шаге добавьте медиа, артефакты, стенограммы и визуализацию."),
+                  group=request.member, submit="Сохранить" if pk else "Создать черновик →")
 
 
 @protected
 def object_delete(request, pk):
     obj = owned(request, pk)
+    if obj.author_id != request.person.pk:
+        raise Http404
     if request.method == "POST":
         obj.status = Object.Status.ARCHIVED
         obj.save(update_fields=["status", "updated_at"])
@@ -235,8 +254,16 @@ def object_delete(request, pk):
 def workspace(request, pk):
     obj = owned(request, pk)
     if request.method == "POST":
+        if not request.member.can_write or obj.status != "draft":
+            raise PermissionDenied
+        danger = request.POST.get("danger", obj.danger)
+        if danger not in Object.Danger.values:
+            raise Http404
         try:
-            register_object(obj.pk)
+            with transaction.atomic():
+                obj.danger = danger
+                obj.save(update_fields=["danger"])
+                register_object(obj.pk)
         except ValueError as exc:
             messages.error(request, str(exc))
             return redirect("workspace", pk)
@@ -244,6 +271,8 @@ def workspace(request, pk):
         return redirect("detail", pk)
     transcripts = obj.transcripts.filter(archive=obj.archive)
     return render(request, "pages/workspace.html", {
+        "edit_form": ObjectForm(instance=obj) if obj.status == "registered" else None,
+        "me": request.member, "classes": Object.Danger.choices,
         "senior": obj.archive.archive_memberships.filter(subject=request.person, role="senior").exists(),
         "title": "Редактор досье", "obj": obj, "people_count": obj.participants.count(),
         "transcripts": transcripts, "items": [

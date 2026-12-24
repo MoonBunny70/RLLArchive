@@ -131,7 +131,7 @@ class ArchiveFlow(TestCase):
         self.user.save()
         self.client.force_login(self.user)
         response = self.client.post("/admin/archive/object/add/", {
-            "title": "Событие", "description": "Описание", "archive": self.archive.pk,
+            "title": "Событие", "danger": "beta", "description": "Описание", "archive": self.archive.pk,
             "author": self.owner.pk, "participants": [self.owner.pk, self.other.pk], "_save": "1"})
         self.assertEqual(response.status_code, 302)
         obj = Object.objects.get(title="Событие")

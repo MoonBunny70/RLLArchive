@@ -39,5 +39,10 @@
     <a href="{% url 'login' %}">Вход</a>
   {% endif %}
 </nav>
+<dialog id="viewer" aria-label="Просмотр фотографии">
+  <div class="row"><strong></strong><div><button type="button" class="minimize" aria-label="Свернуть">−</button><button type="button" class="dismiss" aria-label="Закрыть">×</button></div></div>
+  <img alt="">
+</dialog>
+<button type="button" id="restore" hidden>↗ Развернуть фото</button>
 </body>
 </html>

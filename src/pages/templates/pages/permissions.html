@@ -1,0 +1,32 @@
+{% extends 'pages/base.html' %}
+{% block content %}
+<div class="doc">
+  <a class="mono" href="{% url 'requests' me.archive_id %}">← Запросы</a>
+  <h2>Разрешения · {{ me.archive.title }}</h2>
+  {% if me.role == 'senior' %}
+    <h3>Управление разрешениями</h3>
+    {% for member in juniors %}
+      <form class="tools" method="post">{% csrf_token %}
+        {{ member.subject.first_name }} · {{ member.subject.personal_number }}
+        <input type="hidden" name="member" value="{{ member.pk }}"><input type="hidden" name="action" value="delegate">
+        {% if member.can_manage_standing_permissions %}<button class="action" name="enable" value="0">Отозвать управление</button>
+        {% else %}<button class="action" name="enable" value="1">Делегировать управление</button>{% endif %}
+      </form>
+    {% empty %}<p>Младших держателей пока нет.</p>{% endfor %}
+  {% endif %}
+  <h3>Наблюдатели</h3>
+  {% for member in observers %}
+    <section class="block">
+      <strong>{{ member.subject.first_name }} {{ member.subject.last_name }} · {{ member.subject.personal_number }}</strong>
+      {% for action, enabled in member.options %}
+        <form class="tools" method="post">{% csrf_token %}
+          <input type="hidden" name="member" value="{{ member.pk }}"><input type="hidden" name="action" value="{{ action }}">
+          {{ action.label }}
+          {% if enabled %}<button class="action" name="enable" value="0">Отозвать</button>
+          {% else %}<button class="action" name="enable" value="1">Разрешить постоянно</button>{% endif %}
+        </form>
+      {% endfor %}
+    </section>
+  {% empty %}<p>В архиве пока нет наблюдателей с аккаунтом.</p>{% endfor %}
+</div>
+{% endblock %}

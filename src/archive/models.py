@@ -82,6 +82,15 @@ class Object(models.Model):
         verbose_name="Архив",
     )
 
+    class Danger(models.TextChoices):
+        ALPHA = "alpha", "Alpha"
+        BETA = "beta", "Beta"
+        GAMMA = "gamma", "Gamma"
+
+    danger = models.CharField("Класс опасности", max_length=5, choices=Danger.choices, default=Danger.ALPHA)
+    photo = models.ImageField("Фото объекта", blank=True, upload_to="covers/%Y/%m/")
+    open_proposals = models.BooleanField("Разрешить наблюдателям предлагать правки черновика", default=False)
+
     participants = models.ManyToManyField(
         "accounts.Subject", related_name="events", blank=True, verbose_name="Участники")
     related_objects = models.ManyToManyField("self", blank=True, verbose_name="Связанные объекты")
@@ -401,3 +410,93 @@ class Membership(models.Model):
 
     def __str__(self):
         return f"{self.subject} | {self.archive} | {self.get_role_display()}"
+
+
+class Invitation(models.Model):
+    class State(models.TextChoices):
+        PENDING = "pending", "Ожидает принятия"
+        ACCEPTED = "accepted", "Принято"
+        DECLINED = "declined", "Отклонено"
+        CANCELLED = "cancelled", "Отменено"
+        EXPIRED = "expired", "Истекло"
+
+    archive = models.ForeignKey(Archive, on_delete=models.CASCADE)
+    sender = models.ForeignKey("accounts.Subject", on_delete=models.PROTECT, related_name="+")
+    recipient = models.ForeignKey("accounts.Subject", on_delete=models.PROTECT, null=True, related_name="+")
+    guest = models.ForeignKey("accounts.Subject", on_delete=models.PROTECT, null=True, related_name="+")
+    email = models.EmailField(blank=True)
+    role = models.CharField(max_length=10, choices=Membership.Role.choices)
+    token_hash = models.CharField(max_length=64, unique=True)
+    status = models.CharField(max_length=12, choices=State.choices, default=State.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    decided_at = models.DateTimeField(null=True)
+
+
+class Action(models.TextChoices):
+    DRAFT = "draft", "Создание черновиков"
+    GUEST = "guest", "Создание субъектов без аккаунта"
+    EDIT = "edit", "Изменение чужого черновика"
+    INVITE = "invite", "Приглашение наблюдателя"
+
+
+class StandingPermission(models.Model):
+    membership = models.ForeignKey(Membership, on_delete=models.CASCADE, related_name="grants")
+    action = models.CharField(max_length=10, choices=Action.choices)
+    granted_by = models.ForeignKey("accounts.Subject", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField(null=True)
+    revoked_by = models.ForeignKey("accounts.Subject", on_delete=models.PROTECT, null=True, related_name="+")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["membership", "action"], condition=models.Q(revoked_at=None),
+                                    name="one_active_grant"),
+            models.CheckConstraint(condition=models.Q(action__in=["draft", "guest"]), name="standing_actions"),
+        ]
+
+
+class ApprovalRequest(models.Model):
+    class State(models.TextChoices):
+        PENDING = "pending", "На рассмотрении"
+        APPROVED = "approved", "Одобрено"
+        REJECTED = "rejected", "Отклонено"
+        WITHDRAWN = "withdrawn", "Отозвано"
+
+    archive = models.ForeignKey(Archive, on_delete=models.CASCADE)
+    author = models.ForeignKey("accounts.Subject", on_delete=models.PROTECT, related_name="+")
+    reviewer = models.ForeignKey("accounts.Subject", on_delete=models.PROTECT, null=True, related_name="+")
+    action = models.CharField(max_length=10, choices=Action.choices)
+    target = models.ForeignKey(Object, null=True, on_delete=models.SET_NULL)
+    snapshot = models.DateTimeField(null=True)
+    proposal = models.JSONField()
+    status = models.CharField(max_length=12, choices=State.choices, default=State.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True)
+    comment = models.CharField(max_length=300, blank=True)
+
+
+class ApprovalAttachment(models.Model):
+    request = models.ForeignKey(ApprovalRequest, on_delete=models.CASCADE, related_name="attachments")
+    media = models.ForeignKey(Media, null=True, on_delete=models.PROTECT)
+    temporary = models.FileField(blank=True, upload_to="pending/%Y/%m/")
+    kind = models.CharField(max_length=10)
+    position = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["position", "pk"]
+        constraints = [models.CheckConstraint(
+            condition=(models.Q(media__isnull=False, temporary="") |
+                       (models.Q(media__isnull=True) & ~models.Q(temporary=""))),
+            name="attachment_exactly_one_source")]
+
+
+class AuditLog(models.Model):
+    archive = models.ForeignKey(Archive, on_delete=models.CASCADE)
+    actor = models.ForeignKey("accounts.Subject", on_delete=models.PROTECT, related_name="+")
+    subject = models.ForeignKey("accounts.Subject", on_delete=models.PROTECT, null=True, related_name="+")
+    event = models.CharField(max_length=100)
+    entity = models.CharField(max_length=40)
+    entity_id = models.PositiveBigIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)

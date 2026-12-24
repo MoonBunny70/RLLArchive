@@ -1,0 +1,5 @@
+{% load static %}
+<a class="person-link" href="{% url 'person' obj.pk p.pk %}">
+  <img loading="lazy" alt="" src="{% if p.avatar %}{% url 'person_avatar' obj.pk p.pk %}{% else %}{% static 'pages/RLL-LOGO-1.png' %}{% endif %}">
+  <span>{{ p.personal_number }} · {{ p.first_name }}</span>
+</a>

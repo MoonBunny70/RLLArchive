@@ -8,6 +8,7 @@ from django.views.decorators.cache import never_cache
 
 from accounts.models import Subject
 from archive.models import Archive, Media, Membership, Object
+from . import workflow as wf
 from .forms import RegistrationForm
 
 
@@ -28,7 +29,7 @@ def register(request):
             form.add_error("username", "Это имя пользователя уже занято.")
         else:
             login(request, user)
-            return redirect("profile")
+            return redirect("accept_invite" if request.session.get("joining") else "profile")
     return render(request, "pages/auth.html", {"form": form, "title": "Регистрация"})
 
 
@@ -62,9 +63,12 @@ def archive(request):
     groups = {m.archive_id: m for m in memberships(request.user)}
     for m in groups.values():
         m.entries = []
+        m.may_create = wf.allowed(m, "draft")
+        m.can_manage = wf.manages(m)
+        m.queue = m.archive.approvalrequest_set.filter(status="pending")
+        m.pending = m.queue.count() if m.can_write else m.queue.filter(author=m.subject).count()
     records = Object.objects.filter(archive_id__in=groups).filter(
-        Q(status="registered") | Q(status="draft", author__user=request.user,
-                                  archive_id__in=[m.archive_id for m in groups.values() if m.can_write])
+        Q(status="registered") | Q(status="draft", author__user=request.user) | Q(status="draft", archive_id__in=[m.archive_id for m in groups.values() if m.can_write])
     ).order_by("status", "-updated_at").prefetch_related("media_files")
     for obj in records:
         obj.cover = next((f for f in obj.media_files.all() if f.media_type == "image"), None)
@@ -111,9 +115,54 @@ def avatar(request):
 @never_cache
 @login_required
 def media(request, pk):
-    own_drafts = Object.objects.filter(
-        author__user=request.user, status="draft",
-        archive_id__in=memberships(request.user).filter(role__in=["senior", "junior"]).values("archive_id"))
-    item = get_object_or_404(Media.objects.filter(
-        Q(object__in=visible_objects(request.user)) | Q(object__in=own_drafts)), pk=pk)
+    item = get_object_or_404(Media, pk=pk, object__in=readable(request.user))
     return private_file(item.file, item.media_type == Media.MediaType.IMAGE)
+
+
+def readable(user):
+    active = memberships(user)
+    return Object.objects.filter(archive_id__in=active.values("archive_id")).filter(
+        Q(status="registered") | Q(status="draft", author__user=user) |
+        Q(status="draft", archive_id__in=active.filter(role__in=["senior", "junior"]).values("archive_id")))
+
+
+@never_cache
+@login_required
+def cover(request, pk):
+    obj = get_object_or_404(readable(request.user), pk=pk)
+    return private_file(obj.photo, True)
+
+
+def dossier_subject(user, pk, sid):
+    obj = get_object_or_404(visible_objects(user), pk=pk)
+    if obj.author_id == sid:
+        return obj.author
+    return get_object_or_404(obj.participants, pk=sid)
+
+
+@never_cache
+@login_required
+def person(request, pk, sid):
+    subject = dossier_subject(request.user, pk, sid)
+    if subject.user_id == request.user.pk:
+        return redirect("profile")
+    return render(request, "pages/person.html", {
+        "title": "Субъект", "person": subject, "object_id": pk,
+    })
+
+
+@never_cache
+@login_required
+def person_avatar(request, pk, sid):
+    return private_file(dossier_subject(request.user, pk, sid).avatar, True)
+
+
+@never_cache
+@login_required
+def people(request, pk):
+    from django.http import JsonResponse
+    group = get_object_or_404(memberships(request.user), archive_id=pk)
+    people = group.archive.archive_memberships.filter(status="active", subject__status="active").select_related("subject")
+    return JsonResponse({"people": [{"id": m.subject_id,
+        "label": f"{m.subject.personal_number} · {m.subject.first_name} {m.subject.last_name}"}
+        for m in people]})

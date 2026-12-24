@@ -88,3 +88,36 @@
 #rll .action{overflow-wrap:anywhere}
 #rll .hint{line-height:1.55}
 @container(max-width:610px){#rll .tools{gap:10px}#rll .tools a,#rll .danger{padding-block:10px}#rll .actions{align-items:center}}
+
+#rll .risk-alpha{--risk:light-dark(#227047,#86dba2)}
+#rll .risk-beta{--risk:light-dark(#aa5305,#ffb45c)}
+#rll .risk-gamma{--risk:light-dark(#ae2923,#ff9489)}
+#rll .file,#rll .dossier{border:2px solid var(--risk,var(--line))}
+#rll .risktext{font-weight:bold;color:var(--risk);margin-top:8px}
+#rll .state{font:14px "Segoe UI",sans-serif}
+#rll .levels{display:flex;flex-wrap:wrap;gap:14px;border:1px solid var(--line);margin:0 0 16px}
+#rll .levels input{display:inline;width:auto;accent-color:var(--risk)}
+#rll .person-link,#rll .preview{display:flex;gap:10px;align-items:center;margin:10px 0;font-size:14px;max-width:100%;overflow-wrap:anywhere}
+#rll .person-link img,#rll .preview img{width:46px;height:46px;object-fit:cover;flex:none;margin:0;border:1px solid var(--line);background:#faf7ec}
+#rll .person-link img{border-radius:50%;width:36px;height:36px}
+#rll .preview{cursor:zoom-in}
+#rll .subject-view{margin-top:24px}
+#rll #viewer{background:var(--paper);color:var(--ink);border:1px solid var(--line);padding:0 14px 14px;max-width:95vw;max-height:94dvh}
+#rll #viewer::backdrop{background:#121210d9}
+#rll #viewer button{font-size:26px;width:44px;text-align:center;height:48px}
+#rll #viewer .row{flex-wrap:wrap;gap:0}
+#rll #viewer img{display:block;max-height:74dvh;max-width:86vw;object-fit:contain;margin:auto}
+#rll #restore{position:fixed;right:16px;bottom:16px;z-index:2;background:var(--ink);color:var(--paper);padding:13px 18px}
+#rll .note+.edit,#rll .edit+.block,#rll .edit+h3{margin-top:28px}
+#rll .note input{background:var(--paper)}
+#rll .edit .field:has(#id_photo){border-block:1px solid var(--line);padding:10px 0 18px}
+#rll .block h3{margin-top:8px}
+
+#rll details.settings{margin:0 0 22px}
+#rll .settings summary{font-weight:600;text-decoration:underline;text-underline-offset:4px}
+#rll .doc .cards .file{display:flex;flex-direction:column}
+#rll .doc .cards .risktext{margin-top:auto;padding-top:10px}
+#rll .doc .cards .state{margin-bottom:2px}
+#rll .doc .cards .file .line{padding-bottom:2px}
+#rll .doc .cards .file .folder{width:100%}
+#rll .note img{max-width:100%}

@@ -4,16 +4,28 @@
 <div class="doc">
   <a class="mono" href="{% url 'archive' %}">← Архив объектов</a>
   <h2>{{ obj.title }}</h2>
-  <small class="red">{{ obj.archive.title }}　/　{{ obj.personal_number|default:"Личный черновик" }}</small>
+  <small class="red">{{ obj.archive.title }}　/　{{ obj.personal_number|default:"Черновик" }}</small>
+  {% if obj.status == 'draft' %}<div class="note">Шаг 2 из 2. Завершите оформление досье, добавьте материалы и выберите класс опасности.</div>{% endif %}
+  {% if obj.photo %}<button class="preview" type="button"><img src="{% url 'cover' obj.pk %}" alt="Фото объекта"> Фото объекта</button>{% endif %}
+  {% if edit_form %}
+    <form class="edit" method="post" enctype="multipart/form-data" action="{% url 'object_edit' obj.pk %}">{% csrf_token %}
+      {% include 'pages/fields.html' with form=edit_form group=me %}
+      <div class="tools"><button class="action go">Сохранить</button>
+        <a class="action" href="{% url 'detail' obj.pk %}">Отмена</a>
+      </div>
+      <p class="hint">Сохраните поля досье перед переходом к материалам. Каждый материал сохраняется в своей форме.</p>
+    </form>
+  {% else %}
   <p>{{ obj.description|linebreaksbr }}</p>
   {% if obj.event_date %}<div class="line"><small>Дата события</small>{{ obj.event_date|date:"d.m.Y" }}</div>{% endif %}
   <div class="line"><small>Участники события</small>
     {% for p in obj.participants.all %}{{ p.first_name }} · {{ p.personal_number }}{% if not forloop.last %}, {% endif %}{% empty %}Пока не выбраны{% endfor %}
   </div>
+  {% endif %}
   <div class="tools">
-    <a class="action" href="{% url 'object_edit' obj.pk %}">Изменить объект</a>
+    {% if not edit_form %}<a class="action" href="{% url 'object_edit' obj.pk %}">Изменить объект</a>{% endif %}
     {% if senior %}<a class="action" href="{% url 'members' obj.archive_id %}">Участники архива</a>{% endif %}
-    <a class="danger" href="{% url 'object_delete' obj.pk %}">Удалить объект</a>
+    {% if me.subject_id == obj.author_id %}<a class="danger" href="{% url 'object_delete' obj.pk %}">Удалить объект</a>{% endif %}
   </div>
   {% if obj.status == 'draft' %}
     <div class="note">
@@ -33,8 +45,7 @@
       {% for row in rows %}
         <div class="line">
           {% if kind == 'media' %}
-            {% if row.media_type == 'image' %}<img class="thumb" src="{% url 'media' row.pk %}" alt="{{ row.personal_number }}">{% endif %}
-            <a href="{% url 'media' row.pk %}">{{ row.personal_number }} · {{ row.get_media_type_display }} ↗</a>
+            {% include 'pages/media.html' with item=row %}
           {% elif kind == 'artifact' %}
             <small>{{ row.personal_number }} · {{ row.get_artifact_type_display }}</small>{{ row.description|linebreaksbr }}
           {% elif kind == 'transcript' %}
@@ -55,8 +66,17 @@
   {% endfor %}
   <div class="actions">
     {% if obj.status == 'draft' %}
-      <form method="post">{% csrf_token %}<button class="action go">Зарегистрировать объект →</button></form>
-      <div class="hint">После регистрации досье увидят все активные участники архива.</div>
+      {% if me.can_write %}
+        <form method="post">{% csrf_token %}
+          <fieldset class="levels"><legend>Класс опасности</legend>
+          {% for value, label in classes %}
+            <label class="risk-{{ value }} risktext"><input type="radio" name="danger" value="{{ value }}" {% if obj.danger == value %}checked{% endif %} required> {{ label }}</label>
+          {% endfor %}
+          </fieldset>
+          <button class="action go">Зарегистрировать объект →</button>
+        </form>
+        <div class="hint">После регистрации досье увидят все активные участники архива.</div>
+      {% else %}<div class="note">Зарегистрировать черновик может держатель архива.</div>{% endif %}
     {% else %}
       <a class="action go" href="{% url 'detail' obj.pk %}">Посмотреть досье →</a>
     {% endif %}

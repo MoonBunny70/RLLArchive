@@ -1,0 +1,62 @@
+{% extends 'pages/base.html' %}
+{% block content %}
+<div class="doc">
+  <a class="mono" href="{% url 'archive' %}">← Архивы</a>
+  <h2>Запросы · {{ me.archive.title }}</h2>
+  {% for grant in grants %}<div class="note">Разрешено постоянно · {{ grant.get_action_display }}</div>{% endfor %}
+  <div class="tools">
+    {% if manager %}<a class="action" href="{% url 'permissions' me.archive_id %}">Постоянные разрешения</a>{% endif %}
+    {% if not me.can_write %}<a class="action" href="{% url 'propose' me.archive_id 'draft' %}">Создать черновик</a>{% endif %}
+    <a class="action" href="{% url 'propose' me.archive_id 'guest' %}">Добавить субъекта</a>
+    <a class="action" href="{% url 'propose' me.archive_id 'invite' %}">Пригласить наблюдателя</a>
+  </div>
+  {% for draft in drafts %}
+    <div class="line"><a href="{% url 'propose_edit' me.archive_id 'edit' draft.pk %}">Предложить правку · {{ draft.title }} →</a></div>
+  {% endfor %}
+  {% for row in rows %}
+    <section class="block">
+      <small class="red">№ {{ row.pk }} · {{ row.get_status_display }} · {{ row.created_at|date:"d.m.Y H:i" }}</small>
+      <h3>{{ row.get_action_display }}</h3>
+      <p>{{ row.author.first_name }} · {{ row.author.personal_number }}{% if row.target %} · {{ row.target.title }}{% endif %}</p>
+      {% with d=row.proposal %}
+        <div class="note">
+          {% if d.title %}
+            <strong>{{ d.title }} · {{ d.danger|title }}</strong> {{ d.event_date }}<p>{{ d.description|linebreaksbr }}</p>
+            {% if d.recommendations %}Рекомендации · {{ d.recommendations }}<br>{% endif %}
+            Участники · {{ row.participant_names|default:"—" }}<br>
+            Связанные досье · {{ row.link_names|default:"—" }}<br>
+            Предложения наблюдателей · {{ d.open_proposals|yesno:"Да,Нет" }}
+            {% if d.remove_photo %}<br>Убрать обложку{% endif %}
+          {% elif d.email %}{{ d.email }}{% else %}{{ d.first_name }} {{ d.last_name }} · {{ d.gender }}{% endif %}
+        </div>
+      {% endwith %}
+      {% if row.status == 'pending' %}
+        {% for file in row.attachments.all %}
+          {% url 'attachment' me.archive_id file.pk as path %}
+          {% if file.kind == 'image' or file.kind == 'cover' %}<button type="button" class="preview"><img src="{{ path }}" alt="Вложение {{ forloop.counter }}">{% if file.kind == 'cover' %}Фото объекта{% elif file.media_id %}{{ file.media.personal_number }}{% else %}Новая фотография{% endif %}</button>
+          {% else %}<a href="{{ path }}">Вложение {{ forloop.counter }} ↗</a>{% endif %}
+        {% endfor %}
+        <form method="post" action="{% url 'decide' me.archive_id row.pk %}">{% csrf_token %}
+          {% if me.subject_id == row.author_id %}
+            <button class="action" name="action" value="withdraw">Отозвать запрос</button>
+          {% elif me.can_write %}
+            <label>Комментарий к решению<input name="comment" maxlength="300"></label>
+            <div class="tools">
+              <button class="action go" name="action" value="approve">Одобрить один раз</button>
+              {% if manager and row.action == 'draft' or manager and row.action == 'guest' %}
+                <button class="action" name="action" value="always">Одобрить и разрешить постоянно</button>
+              {% endif %}
+              <button class="danger" name="action" value="reject">Отклонить</button>
+            </div>
+          {% endif %}
+        </form>
+      {% else %}
+        <p>{{ row.reviewer.personal_number }} · {{ row.decided_at|date:"d.m.Y H:i" }} {{ row.comment }}</p>
+      {% endif %}
+    </section>
+  {% empty %}<p>Запросов пока нет.</p>{% endfor %}
+  {% if events %}<details><summary>Журнал действий</summary>
+    {% for log in events %}<div class="line">{{ log.created_at|date:"d.m.Y H:i" }} · {{ log.actor.personal_number }} · {{ log.event }} № {{ log.entity_id }} {% if log.subject %} · {{ log.subject.personal_number }}{% endif %}</div>{% endfor %}
+  </details>{% endif %}
+</div>
+{% endblock %}

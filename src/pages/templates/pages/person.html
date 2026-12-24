@@ -1,0 +1,14 @@
+{% extends 'pages/base.html' %}
+{% block content %}
+<div class="doc">
+  <a class="mono" href="{% url 'detail' object_id %}">← Вернуться к досье</a>
+  <div class="pair subject-view">
+    {% if person.avatar %}<img class="art" src="{% url 'person_avatar' object_id person.pk %}" alt="Аватар">
+    {% else %}{% include 'pages/logo.html' %}{% endif %}
+    <div><small class="red">Субъект · {{ person.personal_number }}</small>
+      <h2>{{ person.first_name }} {{ person.last_name }}</h2>
+      <p>{{ person.profile_status|default:"Статус пока не задан" }}</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

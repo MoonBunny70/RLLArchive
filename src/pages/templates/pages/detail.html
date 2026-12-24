@@ -2,8 +2,9 @@
 {% block sheet %}05{% endblock %}
 {% block stamp %}Зарегистрирован{% endblock %}
 {% block content %}
-<article class="doc">
+<article class="doc dossier risk-{{ obj.danger }}">
   <a class="mono" href="{% url 'archive' %}">← Все объекты</a>
+  <div class="risktext">Класс опасности · {{ obj.get_danger_display }}</div>
   <h2>{{ obj.title }}</h2>
   {% if editable %}<div class="tools"><a class="action go" href="{% url 'workspace' obj.pk %}">Редактировать досье</a></div>{% endif %}
   <div class="pair">
@@ -11,23 +12,24 @@
       <p class="mono red">{{ obj.archive.title }} · {{ obj.personal_number }}</p>
       {% if obj.event_date %}<div class="line"><small>Дата события</small>{{ obj.event_date|date:"d.m.Y" }}</div>{% endif %}
       <div class="line"><small>Дата фиксации</small>{{ obj.fixation_date|date:"d.m.Y" }}</div>
-      <div class="line"><small>Автор</small>{{ obj.author.personal_number }}</div>
+      <div class="line"><small>Автор</small>{% include 'pages/person_link.html' with p=obj.author %}</div>
       <div class="line"><small>Участники</small>
-        {% for person in obj.participants.all %}{{ person.personal_number }} · {{ person.first_name }}<br>{% empty %}Нет сведений{% endfor %}
+        {% for person in obj.participants.all %}{% include 'pages/person_link.html' with p=person %}{% empty %}Нет сведений{% endfor %}
       </div>
       {% for item in obj.artifacts.all %}
         <div class="line"><small>{{ item.personal_number }} · {{ item.get_artifact_type_display }}</small>{{ item.description }}</div>
       {% endfor %}
       {% for item in obj.media_files.all %}
-        <div class="line"><a href="{% url 'media' item.pk %}">{{ item.personal_number }} · {{ item.get_media_type_display }} ↗</a></div>
+        <div class="line">{% include 'pages/media.html' %}</div>
       {% endfor %}
     </div>
     <div>
+      {% if obj.photo %}<button class="preview" type="button"><img src="{% url 'cover' obj.pk %}" alt="Фото объекта"> Фото объекта</button>{% endif %}
       <small>Описание объекта</small><p>{{ obj.description|linebreaksbr }}</p>
       {% if obj.visualization %}
         <small>Визуализация</small><p>{{ obj.visualization.text|linebreaksbr }}</p>
         {% for item in visuals %}{% if item.media_type == 'image' %}
-          <img class="art" loading="lazy" src="{% url 'media' item.pk %}" alt="{{ item.personal_number }}">
+          {% include 'pages/media.html' %}
         {% endif %}{% endfor %}
       {% endif %}
       {% for t in transcripts %}

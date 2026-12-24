@@ -12,21 +12,34 @@
       <h2>{{ m.archive.title }}</h2>
       {% if m.archive.description %}<p>{{ m.archive.description }}</p>{% endif %}
       <div class="tools">
-        {% if m.can_write %}<a class="action go" href="{% url 'object_new' m.archive_id %}">＋ Новый объект</a>{% endif %}
+        {% if m.may_create %}<a class="action go" href="{% url 'object_new' m.archive_id %}">＋ Новый объект</a>
+        {% else %}<a class="action go" href="{% url 'propose' m.archive_id 'draft' %}">Предложить черновик</a>{% endif %}
+        <a class="action" href="{% url 'requests' m.archive_id %}">Запросы{% if m.pending %} · {{ m.pending }}{% endif %}</a>
+        {% if m.role == 'senior' %}
+          <a class="action" href="{% url 'invitations' m.archive_id %}">Пригласить</a>
+        {% endif %}
+      </div>
+      {% if m.can_manage or m.role == 'senior' %}
+      <details class="settings"><summary>Управление архивом</summary><div class="tools">
+        {% if m.can_manage %}<a class="action" href="{% url 'permissions' m.archive_id %}">Разрешения</a>{% endif %}
         {% if m.role == 'senior' %}
           <a class="action" href="{% url 'members' m.archive_id %}">Участники и права</a>
           <a class="action" href="{% url 'archive_edit' m.archive_id %}">Изменить архив</a>
           <a class="danger" href="{% url 'archive_delete' m.archive_id %}">Удалить архив</a>
         {% endif %}
-      </div>
+      </div></details>
+      {% endif %}
       <div class="cards">
         {% for obj in m.entries %}
-          <a class="file" href="{% if obj.status == 'draft' %}{% url 'workspace' obj.pk %}{% else %}{% url 'detail' obj.pk %}{% endif %}">
+          <a class="file risk-{{ obj.danger }}" href="{% if obj.status == 'draft' %}{% url 'workspace' obj.pk %}{% else %}{% url 'detail' obj.pk %}{% endif %}">
             <div class="row"><small class="red">{{ obj.personal_number|default:"Черновик" }}</small><small>{{ obj.event_date|default:obj.fixation_date|date:"d.m.Y" }}</small></div>
-            {% if obj.cover %}<img loading="lazy" class="art" src="{% url 'media' obj.cover.pk %}" alt="">
+            {% if obj.photo %}<img loading="lazy" class="art" src="{% url 'cover' obj.pk %}" alt="">
+            {% elif obj.cover %}<img loading="lazy" class="art" src="{% url 'media' obj.cover.pk %}" alt="">
             {% else %}<div class="folder"><span>{{ obj.personal_number|default:"Черновик" }}</span></div>{% endif %}
             <h3>{{ obj.title }}</h3>
             <span>{{ obj.description|truncatechars:84 }}</span>
+            <div class="risktext">Класс · {{ obj.get_danger_display }}</div>
+            <div class="state">{% if obj.status == 'draft' %}✏️ Черновик{% elif obj.status == 'registered' %}✅ Зарегистрирован{% else %}📦 Архивный{% endif %}</div>
             <div class="line mono">{% if obj.status == 'draft' %}Продолжить　→{% else %}Открыть досье　↗{% endif %}</div>
           </a>
         {% empty %}
