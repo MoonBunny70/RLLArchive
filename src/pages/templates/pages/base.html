@@ -20,6 +20,7 @@
   </header>
   <main>
     <div class="strip row mono"><span><strong>RLL</strong>　/　{{ title|default:"Вход" }}</span><div class="bars"></div></div>
+    {% for message in messages %}<div class="notice {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}
     {% block content %}{% endblock %}
     <div class="tail row mono"><span class="stamp">{% block stamp %}Личное дело{% endblock %}</span><span>{% if user.is_authenticated %}Сеанс открыт{% else %}Доступ ограничен{% endif %}</span></div>
   </main>

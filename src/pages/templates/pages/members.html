@@ -1,0 +1,52 @@
+{% extends 'pages/base.html' %}
+{% block content %}
+<div class="doc">
+  <a class="mono" href="{% url 'archive' %}">← Архивы</a>
+  <h2>{{ archive.title }}</h2>
+  <div class="note">Наблюдатели читают зарегистрированные досье. Младшие держатели также создают свои записи и управляют ими. Старший держатель дополнительно управляет архивом и доступом.</div>
+  {% for m in people %}
+    <div class="line">
+      <small>{{ m.subject.personal_number }} · {{ m.get_status_display }}</small>
+      <strong>{{ m.subject.first_name }} {{ m.subject.last_name }}</strong> · {{ m.get_role_display }}
+      {% if m.role != 'senior' %}
+        <form class="tools" method="post" action="{% url 'member_change' archive.pk m.pk %}">{% csrf_token %}
+          {% if m.subject.user_id %}
+            {% if m.role == 'junior' %}<button class="action" name="action" value="observer">Сделать наблюдателем</button>
+            {% else %}<button class="action" name="action" value="junior">Сделать младшим держателем</button>{% endif %}
+            {% if m.status == 'active' %}<button class="action" name="action" value="suspended">Приостановить доступ</button>
+            {% else %}<button class="action" name="action" value="active">Вернуть доступ</button>{% endif %}
+          {% else %}<span class="hint">Без аккаунта</span>{% endif %}
+          <button class="danger" name="action" value="ended">Исключить из архива</button>
+        </form>
+        {% if m.subject.user_id and m.status == 'active' %}
+          <details><summary>Передать управление</summary>
+            <form method="post" action="{% url 'member_change' archive.pk m.pk %}">{% csrf_token %}
+              <label>Вы станете младшим держателем. Введите свой пароль для подтверждения.
+                <input type="password" name="password" required autocomplete="current-password">
+              </label>
+              <button class="action go" name="action" value="transfer">Передать права</button>
+            </form>
+          </details>
+        {% endif %}
+      {% endif %}
+    </div>
+  {% endfor %}
+  <section class="block">
+    <h3>Дать доступ к архиву</h3>
+    <p class="hint">Логин и номер указаны в профиле участника. Доступ откроется сразу после добавления.</p>
+    <form method="post" class="edit">{% csrf_token %}
+      {% include 'pages/fields.html' %}
+      <button class="action go">Добавить участника</button>
+    </form>
+  </section>
+  <section class="block">
+    <h3>Добавить субъекта без аккаунта</h3>
+    <p class="hint">Его можно указать в событии. Войти на сайт он не сможет.</p>
+    <form method="post" class="edit">{% csrf_token %}
+      <input type="hidden" name="mode" value="guest">
+      {% include 'pages/fields.html' with form=guest_form %}
+      <button class="action go">Создать субъекта</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends 'pages/base.html' %}
+{% block content %}
+<div class="doc">
+  <a class="mono" href="{{ back }}">← Назад</a>
+  <h2>{{ title }}</h2>
+  {% if hint %}<div class="note">{{ hint }}</div>{% endif %}
+  {% if form.avatar and user.subject.avatar %}<img class="portrait" src="{% url 'avatar' %}" alt="Текущее фото">{% endif %}
+  <form method="post" class="edit" enctype="multipart/form-data">
+    {% csrf_token %}
+    {% include 'pages/fields.html' %}
+    <div class="actions">
+      <button class="action go">Сохранить</button>
+      <a class="action" href="{{ back }}">Отмена</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

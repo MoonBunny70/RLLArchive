@@ -5,6 +5,7 @@
 <article class="doc">
   <a class="mono" href="{% url 'archive' %}">← Все объекты</a>
   <h2>{{ obj.title }}</h2>
+  {% if editable %}<div class="tools"><a class="action go" href="{% url 'workspace' obj.pk %}">Редактировать досье</a></div>{% endif %}
   <div class="pair">
     <div>
       <p class="mono red">{{ obj.archive.title }} · {{ obj.personal_number }}</p>

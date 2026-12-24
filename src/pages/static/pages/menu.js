@@ -21,3 +21,11 @@ document.addEventListener("keydown", event => {
 window.addEventListener("pageshow", () => {
     if (!panel.inert) toggleMenu(false);
 });
+
+const statusText = document.getElementById("id_profile_status");
+const meter = document.getElementById("status-meter");
+if (statusText && meter) {
+    const count = () => { meter.textContent = Array.from(statusText.value).length + " / 200"; };
+    statusText.addEventListener("input", count);
+    count();
+}

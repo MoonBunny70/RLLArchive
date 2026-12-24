@@ -338,6 +338,10 @@ class Transcript(models.Model):
 
 # Участие в архиве
 class Membership(models.Model):
+    @property
+    def can_write(self):
+        return self.status == self.Status.ACTIVE and self.role in (self.Role.SENIOR, self.Role.JUNIOR)
+
     class Role(models.TextChoices):
         SENIOR = "senior", "Старший держатель"
         JUNIOR = "junior", "Младший держатель"

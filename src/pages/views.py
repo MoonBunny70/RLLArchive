@@ -1,6 +1,7 @@
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError
+from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
@@ -61,7 +62,11 @@ def archive(request):
     groups = {m.archive_id: m for m in memberships(request.user)}
     for m in groups.values():
         m.entries = []
-    for obj in visible_objects(request.user).filter(archive_id__in=groups).prefetch_related("media_files"):
+    records = Object.objects.filter(archive_id__in=groups).filter(
+        Q(status="registered") | Q(status="draft", author__user=request.user,
+                                  archive_id__in=[m.archive_id for m in groups.values() if m.can_write])
+    ).order_by("status", "-updated_at").prefetch_related("media_files")
+    for obj in records:
         obj.cover = next((f for f in obj.media_files.all() if f.media_type == "image"), None)
         groups[obj.archive_id].entries.append(obj)
     return render(request, "pages/archive.html", {
@@ -75,6 +80,8 @@ def detail(request, pk):
     obj = get_object_or_404(visible_objects(request.user), pk=pk)
     return render(request, "pages/detail.html", {
         "title": obj.personal_number, "obj": obj,
+        "editable": obj.author.user_id == request.user.pk and memberships(request.user).filter(
+            archive=obj.archive, role__in=["senior", "junior"]).exists(),
         "links": visible_objects(request.user).filter(archive=obj.archive, related_objects=obj),
         "transcripts": obj.transcripts.filter(archive=obj.archive),
         "visuals": obj.media_files.filter(visualizations__object=obj, artifacts__object=obj),
@@ -104,5 +111,9 @@ def avatar(request):
 @never_cache
 @login_required
 def media(request, pk):
-    item = get_object_or_404(Media, pk=pk, object__in=visible_objects(request.user))
+    own_drafts = Object.objects.filter(
+        author__user=request.user, status="draft",
+        archive_id__in=memberships(request.user).filter(role__in=["senior", "junior"]).values("archive_id"))
+    item = get_object_or_404(Media.objects.filter(
+        Q(object__in=visible_objects(request.user)) | Q(object__in=own_drafts)), pk=pk)
     return private_file(item.file, item.media_type == Media.MediaType.IMAGE)

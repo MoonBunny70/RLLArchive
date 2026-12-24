@@ -3,23 +3,34 @@
 {% block stamp %}Реестр{% endblock %}
 {% block content %}
 <div class="doc">
+  {% if user.subject.status == 'active' %}
+    <div class="tools"><a class="action" href="{% url 'archive_new' %}">＋ Создать архив</a></div>
+  {% endif %}
   {% for m in memberships %}
     <section>
       <small class="red">Фонд {{ m.archive_id|stringformat:"02d" }}　/　{{ m.get_role_display }}</small>
       <h2>{{ m.archive.title }}</h2>
       {% if m.archive.description %}<p>{{ m.archive.description }}</p>{% endif %}
+      <div class="tools">
+        {% if m.can_write %}<a class="action go" href="{% url 'object_new' m.archive_id %}">＋ Новый объект</a>{% endif %}
+        {% if m.role == 'senior' %}
+          <a class="action" href="{% url 'members' m.archive_id %}">Участники и права</a>
+          <a class="action" href="{% url 'archive_edit' m.archive_id %}">Изменить архив</a>
+          <a class="danger" href="{% url 'archive_delete' m.archive_id %}">Удалить архив</a>
+        {% endif %}
+      </div>
       <div class="cards">
         {% for obj in m.entries %}
-          <a class="file" href="{% url 'detail' obj.pk %}">
-            <div class="row"><small class="red">{{ obj.personal_number }}</small><small>{{ obj.event_date|default:obj.fixation_date|date:"d.m.Y" }}</small></div>
+          <a class="file" href="{% if obj.status == 'draft' %}{% url 'workspace' obj.pk %}{% else %}{% url 'detail' obj.pk %}{% endif %}">
+            <div class="row"><small class="red">{{ obj.personal_number|default:"Черновик" }}</small><small>{{ obj.event_date|default:obj.fixation_date|date:"d.m.Y" }}</small></div>
             {% if obj.cover %}<img loading="lazy" class="art" src="{% url 'media' obj.cover.pk %}" alt="">
-            {% else %}<div class="folder"><span>{{ obj.personal_number }}</span></div>{% endif %}
+            {% else %}<div class="folder"><span>{{ obj.personal_number|default:"Черновик" }}</span></div>{% endif %}
             <h3>{{ obj.title }}</h3>
             <span>{{ obj.description|truncatechars:84 }}</span>
-            <div class="line mono">Открыть досье　↗</div>
+            <div class="line mono">{% if obj.status == 'draft' %}Продолжить　→{% else %}Открыть досье　↗{% endif %}</div>
           </a>
         {% empty %}
-          <p class="empty">В этом архиве пока нет зарегистрированных объектов. Здесь появятся карточки событий после регистрации в административной панели.</p>
+          <p class="empty">В этом архиве пока нет объектов. {% if m.can_write %}Добавьте первое воспоминание кнопкой «Новый объект».{% endif %}</p>
         {% endfor %}
       </div>
     </section>

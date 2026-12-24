@@ -1,0 +1,65 @@
+{% extends 'pages/base.html' %}
+{% block stamp %}{{ obj.get_status_display }}{% endblock %}
+{% block content %}
+<div class="doc">
+  <a class="mono" href="{% url 'archive' %}">← Архив объектов</a>
+  <h2>{{ obj.title }}</h2>
+  <small class="red">{{ obj.archive.title }}　/　{{ obj.personal_number|default:"Личный черновик" }}</small>
+  <p>{{ obj.description|linebreaksbr }}</p>
+  {% if obj.event_date %}<div class="line"><small>Дата события</small>{{ obj.event_date|date:"d.m.Y" }}</div>{% endif %}
+  <div class="line"><small>Участники события</small>
+    {% for p in obj.participants.all %}{{ p.first_name }} · {{ p.personal_number }}{% if not forloop.last %}, {% endif %}{% empty %}Пока не выбраны{% endfor %}
+  </div>
+  <div class="tools">
+    <a class="action" href="{% url 'object_edit' obj.pk %}">Изменить объект</a>
+    {% if senior %}<a class="action" href="{% url 'members' obj.archive_id %}">Участники архива</a>{% endif %}
+    <a class="danger" href="{% url 'object_delete' obj.pk %}">Удалить объект</a>
+  </div>
+  {% if obj.status == 'draft' %}
+    <div class="note">
+      <strong>Для регистрации</strong>
+      <div>{% if people_count >= 2 %}✓{% else %}○{% endif %} Два участника или больше</div>
+      <div>{% if transcripts %}✓{% else %}○{% endif %} Хотя бы одна стенограмма</div>
+      <div>{% if obj.visualization %}✓{% else %}○{% endif %} Одна визуализация</div>
+    </div>
+  {% endif %}
+  {% for kind, label, rows in items %}
+    <section class="block">
+      <div class="tools"><h3>{{ label }}</h3>
+        {% if kind != 'visual' or not rows %}
+          <a class="action" href="{% url 'part_new' obj.pk kind %}">＋ Добавить</a>
+        {% endif %}
+      </div>
+      {% for row in rows %}
+        <div class="line">
+          {% if kind == 'media' %}
+            {% if row.media_type == 'image' %}<img class="thumb" src="{% url 'media' row.pk %}" alt="{{ row.personal_number }}">{% endif %}
+            <a href="{% url 'media' row.pk %}">{{ row.personal_number }} · {{ row.get_media_type_display }} ↗</a>
+          {% elif kind == 'artifact' %}
+            <small>{{ row.personal_number }} · {{ row.get_artifact_type_display }}</small>{{ row.description|linebreaksbr }}
+          {% elif kind == 'transcript' %}
+            <small>{{ row.name }}</small>{{ row.content|linebreaksbr }}
+          {% else %}
+            {{ row.text|linebreaksbr }}
+            {% for file in row.media.all %}{% if file.object_id == obj.pk %}<small>{{ file.personal_number }}</small>{% endif %}{% endfor %}
+          {% endif %}
+          <div class="tools">
+            <a href="{% url 'part_edit' obj.pk kind row.pk %}">{% if kind == 'media' %}Заменить файл{% else %}Изменить{% endif %}</a>
+            {% if obj.status == 'draft' or kind != 'visual' and kind != 'transcript' or kind == 'transcript' and transcripts|length > 1 %}
+              <a class="danger" href="{% url 'part_delete' obj.pk kind row.pk %}">Удалить</a>
+            {% endif %}
+          </div>
+        </div>
+      {% empty %}<span class="hint">Пока нет материалов</span>{% endfor %}
+    </section>
+  {% endfor %}
+  <div class="actions">
+    {% if obj.status == 'draft' %}
+      <form method="post">{% csrf_token %}<button class="action go">Зарегистрировать объект →</button></form>
+      <div class="hint">После регистрации досье увидят все активные участники архива.</div>
+    {% else %}
+      <a class="action go" href="{% url 'detail' obj.pk %}">Посмотреть досье →</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

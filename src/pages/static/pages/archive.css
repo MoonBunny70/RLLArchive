@@ -67,3 +67,24 @@
 #rll h1{width:100%;font-family:Impact,"Arial Narrow","Liberation Sans Narrow",sans-serif;font-size:min(7cqw,86px);font-weight:900}
 @container (max-width:610px){#rll h1{font-size:11.5cqw}}
 @media(prefers-reduced-motion:reduce){#rll nav{transition:none}}
+
+#rll .tools{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;margin:16px 0}
+#rll .tools h3{margin-right:auto}
+#rll .tools .action{padding:10px 14px;display:inline-flex;align-items:center}
+#rll .danger{color:var(--red);font-size:14px;text-decoration:underline;align-self:center}
+#rll .notice{border-left:4px solid var(--ink);padding:14px 5%;background:light-dark(#e9eadb,#373832)}
+#rll .notice.error{border-color:var(--red);color:var(--red)}
+#rll .block{border-top:1px solid var(--line);margin:24px 0;padding-top:12px}
+#rll .edit{max-width:680px;margin:20px auto 0}
+#rll .field{margin-bottom:20px}
+#rll .field label{margin:8px 0}
+#rll textarea{font:16px/1.5 "Segoe UI",sans-serif;resize:vertical;width:100%;padding:10px;background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+#rll input[type="checkbox"]{display:inline-block;width:18px;height:18px;vertical-align:middle;accent-color:var(--red);margin:0 6px 0 0}
+#rll .thumb,#rll .portrait{display:block;width:min(210px,100%);aspect-ratio:4/3;object-fit:cover;margin:14px 0}
+#rll .portrait{aspect-ratio:1;margin:20px auto}
+#rll summary{cursor:pointer;font-size:14px}
+#rll .note{white-space:normal;overflow-wrap:anywhere}
+#rll :is(.field,.edit,.tools){min-width:0}
+#rll .action{overflow-wrap:anywhere}
+#rll .hint{line-height:1.55}
+@container(max-width:610px){#rll .tools{gap:10px}#rll .tools a,#rll .danger{padding-block:10px}#rll .actions{align-items:center}}

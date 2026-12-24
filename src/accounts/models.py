@@ -40,6 +40,7 @@ class Subject(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
         blank=True, null=True, related_name="subject", verbose_name="Аккаунт",
     )
+    profile_status = models.CharField("Статус профиля", max_length=200, blank=True)
     avatar = models.ImageField(upload_to="avatars/", blank=True, verbose_name="Аватар")
 
     first_name = models.CharField(

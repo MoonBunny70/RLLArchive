@@ -1,0 +1,12 @@
+{% extends 'pages/base.html' %}
+{% block content %}
+<div class="doc">
+  <small class="red">Подтверждение</small>
+  <h2>{{ title }}?</h2>
+  <p>{{ warning }}</p>
+  <form method="post">{% csrf_token %}
+    {% if password %}<label>Текущий пароль<input type="password" name="password" autocomplete="current-password" required></label>{% endif %}
+    <div class="actions"><a class="action" href="{{ back }}">Отмена</a><button class="action go">{{ title }}</button></div>
+  </form>
+</div>
+{% endblock %}

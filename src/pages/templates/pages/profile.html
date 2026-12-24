@@ -10,13 +10,18 @@
     <div>
       <small class="red">Личное дело　/　{{ person.personal_number }}</small>
       <h2>{{ person.first_name }} {{ person.last_name }}</h2>
-      <div class="line"><small>Статус</small>{{ person.get_status_display }}</div>
+      <div class="note">{{ person.profile_status|default:"Статус пока не задан" }}</div>
+      <div class="line"><small>Логин</small>{{ user.username }}</div>
+      <div class="line"><small>Состояние профиля</small>{{ person.get_status_display }}</div>
       <div class="line"><small>Дата регистрации</small>{{ person.registered_at|date:'d.m.Y' }}</div>
       {% if person.email %}<div class="line"><small>Почта</small>{{ person.email }}</div>{% endif %}
       {% if person.hometown %}<div class="line"><small>Родной город</small>{{ person.hometown }}</div>{% endif %}
       {% if person.hobbies %}<div class="line"><small>Хобби</small>{{ person.hobbies }}</div>{% endif %}
       {% for m in memberships %}<div class="line"><small>{{ m.archive.title }}</small>{{ m.get_role_display }}</div>{% empty %}Нет доступных архивов.{% endfor %}
-      <div class="actions"><a class="action go" href="{% url 'archive' %}">Открыть архив　→</a></div>
+      <div class="actions"><a class="action go" href="{% url 'archive' %}">Открыть архив　→</a>
+        <a class="action" href="{% url 'profile_edit' %}">Изменить профиль и фото</a>
+        <a class="danger" href="{% url 'profile_delete' %}">Удалить профиль</a>
+      </div>
     </div>
   </div>
   {% else %}<p>У аккаунта нет активного субъекта. Обратитесь к администратору для привязки профиля.</p>{% endif %}
