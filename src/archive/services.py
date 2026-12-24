@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.utils import timezone
 
 from .models import (
     Archive,
@@ -17,19 +18,19 @@ def create_archive(*, title, description, created_by):
         created_by=created_by,
     )
 
-    ArchiveCounter.objects.create(
-        archive=archive,
-        lust_number=0,
-    )
+    initialize_archive(archive)
+    return archive
+
+
+def initialize_archive(archive):
+    ArchiveCounter.objects.create(archive=archive)
 
     Membership.objects.create(
         archive=archive,
-        subject=created_by,
+        subject=archive.created_by,
         role=Membership.Role.SENIOR,
         status=Membership.Status.ACTIVE,
     )
-
-    return archive
 
 
 # Регистрация с приобретением номера
@@ -40,7 +41,20 @@ def register_object(object_id):
     if obj.status != Object.Status.DRAFT:
         raise ValueError("Зарегистрировать можно только Черновик!")
 
-    # Повторная блокировка, если создали/получили Объект без блокировки
+    if obj.archive.status != Archive.Status.ACTIVE:
+        raise ValueError("Архив закрыт.")
+    if not obj.title.strip() or not obj.description.strip():
+        raise ValueError("Заполните название и описание.")
+    if obj.participants.count() < 2:
+        raise ValueError("Нужны минимум два участника события.")
+    if not obj.transcripts.filter(archive=obj.archive).exists():
+        raise ValueError("Добавьте стенограмму из этого архива.")
+    if not hasattr(obj, "visualization") or not obj.visualization.text.strip():
+        raise ValueError("Добавьте визуализацию.")
+    for media in obj.visualization.media.all():
+        if media.object_id != obj.pk or not media.artifacts.filter(object=obj).exists():
+            raise ValueError("Для каждого медиа визуализации нужен артефакт этого объекта.")
+
     counter = (
         ArchiveCounter.objects
         .select_for_update()
@@ -63,12 +77,18 @@ def register_object(object_id):
 
     obj.personal_number = personal_number
     obj.status = Object.Status.REGISTERED
+    obj.registered_at = timezone.now()
+    for items in (obj.media_files, obj.artifacts):
+        for item in items.filter(personal_number__startswith="DRAFT-"):
+            number = personal_number + item.personal_number[5:]
+            items.filter(pk=item.pk).update(personal_number=number)
 
     obj.save(
         update_fields=[
             "personal_number",
             "status",
-            "updated_at"
+            "registered_at",
+            "updated_at",
             ]
     )
 

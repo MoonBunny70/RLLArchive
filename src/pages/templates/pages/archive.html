@@ -1,0 +1,28 @@
+{% extends 'pages/base.html' %}
+{% block sheet %}04{% endblock %}
+{% block stamp %}Реестр{% endblock %}
+{% block content %}
+<div class="doc">
+  {% for m in memberships %}
+    <section>
+      <small class="red">Фонд {{ m.archive_id|stringformat:"02d" }}　/　{{ m.get_role_display }}</small>
+      <h2>{{ m.archive.title }}</h2>
+      {% if m.archive.description %}<p>{{ m.archive.description }}</p>{% endif %}
+      <div class="cards">
+        {% for obj in m.entries %}
+          <a class="file" href="{% url 'detail' obj.pk %}">
+            <div class="row"><small class="red">{{ obj.personal_number }}</small><small>{{ obj.event_date|default:obj.fixation_date|date:"d.m.Y" }}</small></div>
+            {% if obj.cover %}<img loading="lazy" class="art" src="{% url 'media' obj.cover.pk %}" alt="">
+            {% else %}<div class="folder"><span>{{ obj.personal_number }}</span></div>{% endif %}
+            <h3>{{ obj.title }}</h3>
+            <span>{{ obj.description|truncatechars:84 }}</span>
+            <div class="line mono">Открыть досье　↗</div>
+          </a>
+        {% empty %}
+          <p class="empty">В этом архиве пока нет зарегистрированных объектов. Здесь появятся карточки событий после регистрации в административной панели.</p>
+        {% endfor %}
+      </div>
+    </section>
+  {% empty %}<p>Нет доступных архивов.</p>{% endfor %}
+</div>
+{% endblock %}

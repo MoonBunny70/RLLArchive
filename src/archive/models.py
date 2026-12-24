@@ -1,4 +1,5 @@
-from django.db import models
+from django.core.exceptions import ValidationError
+from django.db import models, transaction
 
 
 # Create your models here.
@@ -81,6 +82,14 @@ class Object(models.Model):
         verbose_name="Архив",
     )
 
+    participants = models.ManyToManyField(
+        "accounts.Subject", related_name="events", blank=True, verbose_name="Участники")
+    related_objects = models.ManyToManyField("self", blank=True, verbose_name="Связанные объекты")
+    event_date = models.DateField(null=True, blank=True, verbose_name="Дата события")
+    registered_at = models.DateTimeField(null=True, editable=False, verbose_name="Дата регистрации")
+    recommendations = models.TextField(blank=True, verbose_name="Рекомендации исследователя")
+    sequences = models.JSONField(default=dict, editable=False)
+
     fixation_date = models.DateTimeField(
         auto_now_add=True,
         verbose_name="Дата фиксации",
@@ -92,7 +101,6 @@ class Object(models.Model):
 
     personal_number = models.CharField(
         max_length=10,
-        # unique=True,
         default=None,
         blank=True,
         null=True,
@@ -126,18 +134,43 @@ class Object(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.personal_number}: {self.title}"
+        return f"{self.personal_number or 'Черновик'}: {self.title}"
 
 
-class Media(models.Model):
+class Attachment(models.Model):
+    """Allocate suffixes under the same row lock as registration."""
+    class Meta:
+        abstract = True
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        parent = Object.objects.select_for_update().get(pk=self.object_id)
+        if not self._state.adding:
+            old = type(self).objects.get(pk=self.pk)
+            if old.object_id != self.object_id or old.personal_number != self.personal_number:
+                raise ValidationError("Нельзя менять объект или номер вложения.")
+        if self._state.adding:
+            if isinstance(self, Artifact) and self.media_id:
+                self.personal_number = Media.objects.get(pk=self.media_id).personal_number
+            else:
+                prefix = self.prefix
+                n = parent.sequences.get(prefix, 0) + 1
+                parent.sequences[prefix] = n
+                parent.save(update_fields=["sequences"])
+                self.personal_number = f"{parent.personal_number or 'DRAFT'}-{prefix}{n}"
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
+class Media(Attachment):
     class MediaType(models.TextChoices):
         IMAGE = "image", "Изображение"
         AUDIO = "audio", "Аудио"
         VIDEO = "video", "Видео"
 
     personal_number = models.CharField(
-        max_length=10,
-        unique=True,
+        max_length=40,
+        editable=False,
         verbose_name="Личный номер",
     )
 
@@ -156,21 +189,29 @@ class Media(models.Model):
         "archive.Object",
         on_delete=models.PROTECT,
         related_name="media_files",
-        blank=True,
-        null=True,
         verbose_name="Объект",
     )
 
     class Meta:
+        constraints = [models.UniqueConstraint(fields=["object", "personal_number"],
+                                               name="media_number_per_object")]
         verbose_name = 'Медиа'
         verbose_name_plural = 'Медиа'
         ordering = ['personal_number']
 
+    @property
+    def prefix(self):
+        return {"image": "F", "audio": "A", "video": "V"}[self.media_type]
+
+    def clean(self):
+        if self.pk and Media.objects.filter(pk=self.pk).exclude(media_type=self.media_type).exists():
+            raise ValidationError("Нельзя менять тип сохранённого медиа.")
+
     def __str__(self):
-        return f"{self.personal_number} (фунция типа)"
+        return f"{self.personal_number} ({self.get_media_type_display()})"
 
 
-class Artifact(models.Model):
+class Artifact(Attachment):
     class ArtifactType(models.TextChoices):
         ITEM = "item", "Предмет"
         TOY = "toy", "Плюшевая игрушка"
@@ -182,8 +223,8 @@ class Artifact(models.Model):
         OTHER = "other", "Другое"
 
     personal_number = models.CharField(
-        max_length=10,
-        unique=True,
+        max_length=40,
+        editable=False,
         verbose_name="Личный номер",
     )
 
@@ -214,12 +255,25 @@ class Artifact(models.Model):
     )
 
     class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["object", "personal_number"], name="artifact_number_per_object"),
+            models.UniqueConstraint(fields=["media"], name="one_artifact_per_media"),
+        ]
         verbose_name = 'Артефакт'
         verbose_name_plural = 'Артефакты'
         ordering = ['personal_number']
 
+    prefix = ""
+
+    def clean(self):
+        if self.media_id and (self.object_id != self.media.object_id or
+                              self.artifact_type != self.media.media_type):
+            raise ValidationError("Тип и объект должны совпадать с медиа.")
+        if self.pk and Artifact.objects.filter(pk=self.pk).exclude(media_id=self.media_id).exists():
+            raise ValidationError("Нельзя заменить привязку медиа.")
+
     def __str__(self):
-        return f"{self.personal_number}: функция типа"
+        return f"{self.personal_number}: {self.get_artifact_type_display()}"
 
 
 class Visualization(models.Model):
@@ -242,7 +296,7 @@ class Visualization(models.Model):
     )
 
     class Meta:
-        verbose_name = 'Визуализаия'
+        verbose_name = 'Визуализация'
         verbose_name_plural = 'Визуализации'
         ordering = ['object']
 
@@ -265,7 +319,8 @@ class Transcript(models.Model):
         verbose_name="Содержание",
     )
 
-    objects = models.ManyToManyField(
+    archive = models.ForeignKey(Archive, on_delete=models.PROTECT, verbose_name="Архив")
+    related_objects = models.ManyToManyField(
         "archive.Object",
         blank=True,
         related_name="transcripts",
@@ -341,4 +396,4 @@ class Membership(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.subject} | {self.archive} | Функция нахождения роли"
+        return f"{self.subject} | {self.archive} | {self.get_role_display()}"

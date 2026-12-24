@@ -1,4 +1,13 @@
-from django.db import models
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models, transaction
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
+
+
+class SubjectCounter(models.Model):
+    prefix = models.CharField(max_length=1, primary_key=True)
+    last_number = models.PositiveIntegerField(default=0)
 
 
 # Create your models here.
@@ -27,6 +36,12 @@ class Subject(models.Model):
         SOMETIMES = "sometimes", "Иногда употребляет"
         REGULAR = "regular", "Регулярно употребляет"
 
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        blank=True, null=True, related_name="subject", verbose_name="Аккаунт",
+    )
+    avatar = models.ImageField(upload_to="avatars/", blank=True, verbose_name="Аватар")
+
     first_name = models.CharField(
         max_length=20,
         verbose_name="Имя",
@@ -45,7 +60,7 @@ class Subject(models.Model):
 
     personal_number = models.CharField(
         max_length=10,
-        unique=True,
+        unique=True, editable=False,
         verbose_name="Личный номер",
     )
 
@@ -54,7 +69,7 @@ class Subject(models.Model):
         verbose_name="Дата регистрации",
     )
 
-    birth_date = models.DateField(
+    birth_date = models.DateField(blank=True, null=True,
         verbose_name="Дата рождения",
     )
 
@@ -86,7 +101,7 @@ class Subject(models.Model):
         verbose_name="Телефон",
     )
 
-    email = models.EmailField(
+    email = models.EmailField(blank=True,
         verbose_name="Почта",
     )
 
@@ -134,5 +149,22 @@ class Subject(models.Model):
         verbose_name_plural = 'Субъекты'
         ordering = ['personal_number']
 
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        if self._state.adding:
+            counter, _ = SubjectCounter.objects.select_for_update().get_or_create(prefix=self.gender)
+            counter.last_number += 1
+            counter.save(update_fields=["last_number"])
+            self.personal_number = f"{self.gender}-{counter.last_number:03d}"
+        elif Subject.objects.exclude(personal_number=self.personal_number).filter(pk=self.pk).exists():
+            raise ValidationError("Личный номер нельзя менять.")
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"Субъект {self.personal_number}"
+
+
+
+@receiver(pre_delete, sender=Subject)
+def prevent_delete(sender, instance, **kwargs):
+    raise models.ProtectedError("Субъектов можно только архивировать.", [instance])

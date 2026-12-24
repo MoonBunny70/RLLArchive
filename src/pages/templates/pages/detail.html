@@ -1,0 +1,40 @@
+{% extends 'pages/base.html' %}
+{% block sheet %}05{% endblock %}
+{% block stamp %}Зарегистрирован{% endblock %}
+{% block content %}
+<article class="doc">
+  <a class="mono" href="{% url 'archive' %}">← Все объекты</a>
+  <h2>{{ obj.title }}</h2>
+  <div class="pair">
+    <div>
+      <p class="mono red">{{ obj.archive.title }} · {{ obj.personal_number }}</p>
+      {% if obj.event_date %}<div class="line"><small>Дата события</small>{{ obj.event_date|date:"d.m.Y" }}</div>{% endif %}
+      <div class="line"><small>Дата фиксации</small>{{ obj.fixation_date|date:"d.m.Y" }}</div>
+      <div class="line"><small>Автор</small>{{ obj.author.personal_number }}</div>
+      <div class="line"><small>Участники</small>
+        {% for person in obj.participants.all %}{{ person.personal_number }} · {{ person.first_name }}<br>{% empty %}Нет сведений{% endfor %}
+      </div>
+      {% for item in obj.artifacts.all %}
+        <div class="line"><small>{{ item.personal_number }} · {{ item.get_artifact_type_display }}</small>{{ item.description }}</div>
+      {% endfor %}
+      {% for item in obj.media_files.all %}
+        <div class="line"><a href="{% url 'media' item.pk %}">{{ item.personal_number }} · {{ item.get_media_type_display }} ↗</a></div>
+      {% endfor %}
+    </div>
+    <div>
+      <small>Описание объекта</small><p>{{ obj.description|linebreaksbr }}</p>
+      {% if obj.visualization %}
+        <small>Визуализация</small><p>{{ obj.visualization.text|linebreaksbr }}</p>
+        {% for item in visuals %}{% if item.media_type == 'image' %}
+          <img class="art" loading="lazy" src="{% url 'media' item.pk %}" alt="{{ item.personal_number }}">
+        {% endif %}{% endfor %}
+      {% endif %}
+      {% for t in transcripts %}
+        <div class="line"><small>Стенограмма · {{ t.name }}</small><div class="note">{{ t.content|linebreaksbr }}</div></div>
+      {% endfor %}
+      {% if obj.recommendations %}<small>Рекомендации исследователя</small><p>{{ obj.recommendations|linebreaksbr }}</p>{% endif %}
+      {% for link in links %}<div class="line"><a href="{% url 'detail' link.pk %}">{{ link.personal_number }} · {{ link.title }} →</a></div>{% endfor %}
+    </div>
+  </div>
+</article>
+{% endblock %}

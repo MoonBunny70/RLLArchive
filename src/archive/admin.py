@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django import forms
 
 from .models import (
     Archive,
@@ -10,11 +11,68 @@ from .models import (
     Membership
 )
 
-from .services import register_object
+from .services import initialize_archive, register_object
+
+
+class ArchiveStaff(admin.ModelAdmin):
+    """The back office spans all archives and is restricted to system admins."""
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    has_add_permission = has_change_permission = has_delete_permission = has_view_permission
+
+
+class ObjectForm(forms.ModelForm):
+    def clean(self):
+        data = super().clean()
+        links = data.get("related_objects")
+        if links is not None and (links.filter(pk=self.instance.pk).exists()
+                                  or links.exclude(archive=data.get("archive", self.instance.archive_id)).exists()):
+            raise forms.ValidationError("Связи допустимы только с другими объектами своего архива.")
+        people = data.get("participants")
+        if self.instance.status != Object.Status.DRAFT and people is not None and (
+                people.count() < 2 or self.instance.participants.exclude(pk__in=people).exists()):
+            raise forms.ValidationError("Нельзя удалять участников зарегистрированного объекта.")
+        return data
+
+
+class VisualizationForm(forms.ModelForm):
+    def clean(self):
+        data = super().clean()
+        obj = data.get("object", self.instance.object if self.instance.pk else None)
+        for media in data.get("media", []):
+            if media.object != obj or not media.artifacts.filter(object=obj).exists():
+                raise forms.ValidationError("Выберите медиа с артефактом этого объекта.")
+        return data
+
+
+class TranscriptForm(forms.ModelForm):
+    def clean(self):
+        data = super().clean()
+        links = data.get("related_objects")
+        if links is not None:
+            if links.exclude(archive=data.get("archive")).exists():
+                raise forms.ValidationError("Объекты из другого архива недоступны.")
+            if self.instance.pk:
+                removed = self.instance.related_objects.exclude(pk__in=links).exclude(status="draft")
+                if any(obj.transcripts.count() <= 1 for obj in removed):
+                    raise forms.ValidationError("Нельзя убрать последнюю стенограмму.")
+        return data
 
 
 @admin.register(Archive)
-class ArchiveAdmin(admin.ModelAdmin):
+class ArchiveAdmin(ArchiveStaff):
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if not change:
+            initialize_archive(obj)
+
+    def get_readonly_fields(self, request, obj=None):
+        return ("created_at", "created_by") if obj else ("created_at",)
+
     list_display = (
         "title",
         "created_by",
@@ -35,9 +93,15 @@ class ArchiveAdmin(admin.ModelAdmin):
 
 
 @admin.register(Object)
-class ObjectAdmin(admin.ModelAdmin):
+class ObjectAdmin(ArchiveStaff):
+    form = ObjectForm
+
+    def get_readonly_fields(self, request, obj=None):
+        return self.readonly_fields + (("archive",) if obj else ())
+
     list_display = (
         "personal_number",
+        "archive",
         "title",
         "author",
         "fixation_date",
@@ -60,7 +124,8 @@ class ObjectAdmin(admin.ModelAdmin):
             "fields": (
                 "title",
                 "description",
-                "author",
+                "archive", "author", "participants", "event_date",
+                "related_objects", "recommendations",
             ),
         }),
         ("Архивные данные", {
@@ -109,7 +174,10 @@ class ObjectAdmin(admin.ModelAdmin):
 
 
 @admin.register(Media)
-class MediaAdmin(admin.ModelAdmin):
+class MediaAdmin(ArchiveStaff):
+    def get_readonly_fields(self, request, obj=None):
+        return ("object", "media_type", "personal_number") if obj else ()
+
     list_display = (
         "personal_number",
         "media_type",
@@ -126,7 +194,19 @@ class MediaAdmin(admin.ModelAdmin):
 
 
 @admin.register(Artifact)
-class ArtifactAdmin(admin.ModelAdmin):
+class ArtifactAdmin(ArchiveStaff):
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and (
+            obj is None or not obj.media_id or not obj.media.visualizations.exists())
+
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        actions.pop("delete_selected", None)
+        return actions
+
+    def get_readonly_fields(self, request, obj=None):
+        return ("object", "media", "personal_number") if obj else ()
+
     list_display = (
         "personal_number",
         "artifact_type",
@@ -145,7 +225,16 @@ class ArtifactAdmin(admin.ModelAdmin):
 
 
 @admin.register(Visualization)
-class VisualizationAdmin(admin.ModelAdmin):
+class VisualizationAdmin(ArchiveStaff):
+    def has_delete_permission(self, request, obj=None):
+        return (super().has_delete_permission(request, obj) and obj is not None
+                and obj.object.status == "draft")
+
+    form = VisualizationForm
+
+    def get_readonly_fields(self, request, obj=None):
+        return ("object",) if obj else ()
+
     list_display = (
         "object",
         "text",
@@ -163,7 +252,12 @@ class VisualizationAdmin(admin.ModelAdmin):
 
 
 @admin.register(Transcript)
-class TranscriptAdmin(admin.ModelAdmin):
+class TranscriptAdmin(ArchiveStaff):
+    def has_delete_permission(self, request, obj=None):
+        return (super().has_delete_permission(request, obj) and obj is not None
+                and not obj.related_objects.exclude(status="draft").exists())
+
+    form = TranscriptForm
     list_display = (
         "name",
         "fixation_date",
@@ -179,12 +273,12 @@ class TranscriptAdmin(admin.ModelAdmin):
     )
 
     filter_horizontal = (
-        "objects",
+        "related_objects",
     )
 
 
 @admin.register(Membership)
-class MembershipAdmin(admin.ModelAdmin):
+class MembershipAdmin(ArchiveStaff):
     list_display = (
         "archive",
         "subject",

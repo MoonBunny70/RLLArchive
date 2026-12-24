@@ -1,0 +1,69 @@
+#rll{--ink:light-dark(#222220,#ede9df);--paper:light-dark(#f8f6ee,#292927);--line:light-dark(#c2bfb4,#575751);--mut:light-dark(#615f58,#bdb9ac);--red:light-dark(#a32c21,#f08c76);color:var(--ink);background:light-dark(#e4e1d8,#181817);font:15px/1.5 "Segoe UI",Arial,sans-serif;margin:0;min-height:100vh;overflow-x:clip;container-type:inline-size}
+#rll *{box-sizing:border-box}
+#rll :is(h1,h2,h3,p){margin:0;color:inherit;line-height:1.15}
+#rll button{font:inherit;background:none;border:0;border-radius:0;color:inherit;padding:0;cursor:pointer;text-align:left}
+#rll button:hover{opacity:.79}
+#rll .row{display:flex;align-items:center;gap:16px;justify-content:space-between}
+#rll .mono,#rll small{font: bold 11px/1.5 Consolas,monospace;text-transform:uppercase;letter-spacing:1.25px}
+#rll header{background:#20211f;color:#f8f6ee;padding:0 4%;height:68px;border-bottom:4px solid #aa3025}
+#rll .brand{font:900 19px Arial;letter-spacing:1px}
+#rll .burger{width:44px;height:44px;display:grid;align-content:center;gap:5px;border-right:1px solid #555}
+#rll .burger i{width:23px;height:2px;background:#fff}
+#rll .mark{display:inline-block;width:8px;height:8px;background:#db6250;margin-right:8px}
+#rll main{margin:5% auto 3%;width:min(90%,1120px);position:relative;background:var(--paper);box-shadow:0 1px 3px #0002,3px 4px var(--paper),4px 5px var(--line),0 10px 24px #0001;border:1px solid var(--line)}
+#rll .strip{padding:14px 3%;border-bottom:1px solid var(--line);color:var(--mut)}
+#rll .strip strong,#rll .red{color:var(--red)}
+#rll .bars{width:106px;height:22px;background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,transparent 5px 7px,currentColor 7px 11px,transparent 11px 12px,currentColor 12px 13px,transparent 13px 17px)}
+#rll .hero{display:grid;grid-template-columns:55% 40%;gap:5%;padding:6% 5%;align-items:center}
+#rll h1{font:normal min(8.15cqw,100px)/1.1 Impact,"Arial Narrow",sans-serif;letter-spacing:-.02em;white-space:nowrap;margin:8px 0}
+#rll .slogan{letter-spacing:.26em;color:var(--red);font-size:clamp(11px,1.4cqw,17px)}
+#rll p{line-height:1.6;margin:20px 0;font-size:clamp(15px,1.7cqw,18px)}
+#rll .plate{position:relative;aspect-ratio:1;background:linear-gradient(90deg,#857b6817 1px,transparent 1px),linear-gradient(#857b6817 1px,transparent 1px),#f6f3e9;background-size:10% 10%;display:grid;place-items:center}
+#rll .plate img{width:125%;max-width:none;position:absolute;top:-10%;left:-11%}
+#rll .plate:before,#rll .plate:after{content:"";position:absolute;inset:0;border:1px solid #58564f;clip-path:polygon(0 0,6% 0,6% 94%,94% 94%,94% 0,100% 0,100% 6%,0 6%,0 94%,100% 94%,100% 100%,94% 100%,94% 6%,6% 6%,6% 100%,0 100%)}
+#rll .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:27px}
+#rll .action{border:1px solid var(--ink);padding:13px 19px;font:bold 14px Arial;min-height:44px;text-align:center}
+#rll .go{background:#a52c22;border-color:#a52c22;color:white}
+#rll .stamp{color:var(--red);border:3px double;padding:4px 11px;transform:rotate(-3deg);letter-spacing:1.7px;font-size:12px}
+#rll .tail{border-top:1px solid var(--line);padding:16px 3%;color:var(--mut)}
+#rll footer{width:min(90%,1120px);margin:0 auto 3%;color:var(--mut)}
+#rll .shade{position:fixed;inset:0;background:#1119;z-index:3}
+#rll nav{position:fixed;overflow-y:auto;inset:0 auto 0 0;width:min(310px,90%);padding:24px;color:#faf7ed;background:#222320;z-index:4;transform:translateX(-101%);transition:transform .23s;visibility:hidden}
+#rll nav.open{transform:none;visibility:visible}
+#rll nav button{display:block;width:100%;padding:18px 0;border-bottom:1px solid #555}
+#rll nav .row button{width:44px;font-size:26px;text-align:center;border:0;padding:0}
+#rll .doc{padding:4% 5%;min-height:360px;overflow-wrap:anywhere}
+#rll h2{font:bold clamp(26px,4cqw,48px)/1.16 Arial;letter-spacing:-.04em;margin:10px 0 24px}
+#rll label{display:block;margin:14px 0;font-weight:600}
+#rll input,#rll select{display:block;width:100%;font:16px Arial;color:var(--ink);background:var(--paper);padding:11px;border:1px solid var(--line);margin-top:5px;border-radius:0}
+#rll .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+#rll .file{display:grid;gap:12px;border:1px solid var(--line);padding:10px;align-content:start}
+#rll .file:hover{border-color:var(--red)}
+#rll .art{display:block;width:100%;background:#dfd7c6}
+#rll h3{font:bold 20px Arial}
+#rll .pair{display:grid;grid-template-columns:36% 1fr;gap:5%;align-items:start}
+#rll .line{padding:12px 0;border-top:1px solid var(--line)}
+#rll .line small{color:var(--mut);display:block;margin-bottom:4px}
+#rll .note{font:14px/1.6 Consolas,monospace;padding:14px;background:light-dark(#eae7dd,#383833);border-left:3px solid var(--red)}
+@container (max-width:720px){#rll .cards{grid-template-columns:1fr 1fr}#rll .action{padding:12px}#rll .hero{padding:5% 4%}#rll .mono{letter-spacing:.6px}}
+@container (max-width:610px){#rll .hero,#rll .pair,#rll .cards{display:flex;flex-direction:column;gap:22px}#rll .plate{order:-1;width:58%;align-self:center}#rll .hero>div:first-child,#rll .pair>div{width:100%}#rll h1{font-size:14cqw}#rll .hero,#rll .doc{padding:22px 6%}#rll .wide{display:none}#rll .brand{font-size:16px}#rll .stamp{font-size:10px}#rll .bars{width:58px}#rll .row{gap:9px}#rll .actions>*{flex:auto}#rll .slogan{letter-spacing:1.6px}#rll .strip,#rll .tail{padding:12px 5%}#rll footer{padding:8px 0}}
+#rll a{color:inherit;text-decoration:none}
+#rll a:hover{opacity:.78}
+#rll .brand span{color:#e06b58}
+#rll nav a{display:block;padding:18px 0;border-bottom:1px solid #555}
+#rll .hint{font-size:13px;color:var(--mut);margin:14px 0 0}
+#rll .errorlist{padding-left:20px;color:var(--red)}
+#rll .file .art,#rll .folder{aspect-ratio:16/9;object-fit:cover}
+#rll .folder{display:grid;place-items:center;background:repeating-linear-gradient(0deg,#d9cfb8 0 18px,#cfc3a9 18px 19px);color:#453e30}
+#rll .folder span{border:3px double;padding:4px 12px;transform:rotate(-5deg);font:bold 20px Consolas,monospace}
+#rll .empty{grid-column:1/-1}
+#rll section+section{padding-top:36px}
+#rll .pair>*{min-width:0}
+#rll .doc .line a{text-decoration:underline}
+#rll .doc img{margin-bottom:16px}
+#rll .doc .plate img{margin:0}
+#rll .file{grid-template-columns:minmax(0,1fr)}
+#rll .file .row{flex-wrap:wrap}
+#rll h1{width:100%;font-family:Impact,"Arial Narrow","Liberation Sans Narrow",sans-serif;font-size:min(7cqw,86px);font-weight:900}
+@container (max-width:610px){#rll h1{font-size:11.5cqw}}
+@media(prefers-reduced-motion:reduce){#rll nav{transition:none}}

@@ -1,0 +1,42 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title|default:"Вход" }} — RLL Archive</title>
+  <link rel="stylesheet" href="{% static 'pages/archive.css' %}">
+  <link rel="icon" href="{% static 'pages/RLL-LOGO-1.png' %}">
+  <script defer src="{% static 'pages/menu.js' %}"></script>
+</head>
+<body id="rll">
+<div class="scene">
+  <header class="row">
+    <div class="row">
+      <button class="burger" aria-label="Открыть меню" aria-controls="menu" aria-expanded="false"><i></i><i></i><i></i></button>
+      <a class="brand" href="{% url 'home' %}">RLL <span>/</span> ARCHIVE</a>
+    </div>
+    <div class="mono"><span class="mark"></span>{% if user.is_authenticated %}<a href="{% url 'profile' %}">{{ user.subject.personal_number|default:"Профиль" }}</a>{% else %}Гость{% endif %}</div>
+  </header>
+  <main>
+    <div class="strip row mono"><span><strong>RLL</strong>　/　{{ title|default:"Вход" }}</span><div class="bars"></div></div>
+    {% block content %}{% endblock %}
+    <div class="tail row mono"><span class="stamp">{% block stamp %}Личное дело{% endblock %}</span><span>{% if user.is_authenticated %}Сеанс открыт{% else %}Доступ ограничен{% endif %}</span></div>
+  </main>
+  <footer class="row mono"><span>RLL　/　<span class="wide">Remember. Laugh. Love.</span></span><span>Лист　{% block sheet %}01{% endblock %}</span></footer>
+</div>
+<div class="shade" hidden></div>
+<nav id="menu" aria-label="Меню" inert>
+  <div class="row"><small>Навигация</small><button aria-label="Закрыть меню">×</button></div>
+  <a href="{% url 'home' %}">Главная</a>
+  {% if user.is_authenticated %}
+    <a href="{% url 'profile' %}">Профиль субъекта</a>
+    <a href="{% url 'archive' %}">Архив объектов</a>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Выйти</button></form>
+  {% else %}
+    <a href="{% url 'register' %}">Регистрация</a>
+    <a href="{% url 'login' %}">Вход</a>
+  {% endif %}
+</nav>
+</body>
+</html>

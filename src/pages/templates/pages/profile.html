@@ -1,0 +1,24 @@
+{% extends 'pages/base.html' %}
+{% block sheet %}03{% endblock %}
+{% block content %}
+<div class="doc">
+  {% if person %}
+  <div class="pair">
+    <div>
+      {% if person.avatar %}<img class="art" src="{% url 'avatar' %}" alt="Фото субъекта">{% else %}{% include 'pages/logo.html' %}{% endif %}
+    </div>
+    <div>
+      <small class="red">Личное дело　/　{{ person.personal_number }}</small>
+      <h2>{{ person.first_name }} {{ person.last_name }}</h2>
+      <div class="line"><small>Статус</small>{{ person.get_status_display }}</div>
+      <div class="line"><small>Дата регистрации</small>{{ person.registered_at|date:'d.m.Y' }}</div>
+      {% if person.email %}<div class="line"><small>Почта</small>{{ person.email }}</div>{% endif %}
+      {% if person.hometown %}<div class="line"><small>Родной город</small>{{ person.hometown }}</div>{% endif %}
+      {% if person.hobbies %}<div class="line"><small>Хобби</small>{{ person.hobbies }}</div>{% endif %}
+      {% for m in memberships %}<div class="line"><small>{{ m.archive.title }}</small>{{ m.get_role_display }}</div>{% empty %}Нет доступных архивов.{% endfor %}
+      <div class="actions"><a class="action go" href="{% url 'archive' %}">Открыть архив　→</a></div>
+    </div>
+  </div>
+  {% else %}<p>У аккаунта нет активного субъекта. Обратитесь к администратору для привязки профиля.</p>{% endif %}
+</div>
+{% endblock %}
