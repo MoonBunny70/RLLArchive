@@ -31,6 +31,7 @@ urlpatterns = [
     path("objects/<int:pk>/", editor.workspace, name="workspace"),
     path("objects/<int:pk>/edit/", editor.object_edit, name="object_edit"),
     path("objects/<int:pk>/delete/", editor.object_delete, name="object_delete"),
+    path("objects/<int:pk>/<str:kind>/reset/", editor.part_reset, name="part_reset"),
     path("objects/<int:pk>/<str:kind>/new/", editor.part_edit, name="part_new"),
     path("objects/<int:pk>/<str:kind>/<int:item_id>/edit/", editor.part_edit, name="part_edit"),
     path("objects/<int:pk>/<str:kind>/<int:item_id>/delete/", editor.part_delete, name="part_delete"),

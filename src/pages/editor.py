@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -16,7 +16,8 @@ from django.views.decorators.http import require_http_methods, require_POST
 from accounts.models import Subject
 from archive.models import Archive, Artifact, Media, Membership, Object, Transcript, Visualization
 from archive.services import create_archive, register_object
-from . import workflow as wf
+from . import undo, workflow as wf
+from .undo import discard
 from .editor_forms import (ArchiveForm, ArtifactForm, GuestForm, MediaForm,
                            ObjectForm, ProfileForm, TranscriptForm, VisualizationForm)
 
@@ -76,17 +77,6 @@ def confirm(request, title, warning, back, password=False):
     return render(request, "pages/confirm.html", {
         "title": title, "warning": warning, "back": back, "password": password,
     })
-
-
-def discard(field):
-    name, storage = field.name, field.storage
-
-    def cleanup():
-        if not (Subject.objects.filter(avatar=name).exists() or Media.objects.filter(file=name).exists() or Object.objects.filter(photo=name).exists()):
-            storage.delete(name)
-
-    if name:
-        transaction.on_commit(cleanup, robust=True)
 
 
 @protected
@@ -219,7 +209,14 @@ def object_edit(request, archive_id=None, pk=None):
         back = reverse("archive")
     else:
         obj = owned(request, pk)
-        back = reverse("detail" if obj.status == "registered" else "workspace", args=[obj.pk])
+    state = None
+    if pk:
+        try:
+            state = undo.checked(request, obj)
+        except ValidationError as exc:
+            messages.error(request, exc.messages[0])
+            return redirect("workspace", pk)
+        back = undo.workspace_url(obj, state, "main-fields")
     old = obj.photo
     form = ObjectForm(payload(request), request.FILES or None, instance=obj)
     if obj.author_id != request.person.pk:
@@ -229,8 +226,9 @@ def object_edit(request, archive_id=None, pk=None):
         if old.name and old.name != obj.photo.name:
             discard(old)
         messages.success(request, "Данные объекта сохранены.")
-        if obj.status == "registered":
-            return redirect("detail", obj.pk)
+        if pk:
+            undo.record(state, obj)
+            return redirect(undo.workspace_url(obj, state, "main-fields"))
         return redirect("workspace", obj.pk)
     return editor(request, "Изменить объект" if pk else "Новый объект", form, back,
                   f"Архив «{obj.archive.title}». " + ("Изменения вступят в силу после сохранения." if pk else
@@ -251,7 +249,7 @@ def object_delete(request, pk):
         return redirect("archive")
     return confirm(request, "Удалить объект", f"«{obj.title}» исчезнет из списка. Материалы сохранятся "
                    "для восстановления администратором. Номер не будет выдан повторно.",
-                   reverse("workspace", args=[pk]))
+                   undo.workspace_url(obj, undo.current(request, obj), "main-fields"))
 
 
 @protected
@@ -270,23 +268,35 @@ def workspace(request, pk):
                 register_object(obj.pk)
         except ValueError as exc:
             messages.error(request, str(exc))
-            return redirect("workspace", pk)
+            return redirect(undo.workspace_url(obj, undo.current(request, obj), "registration"))
+        request.session.pop(f"editor:{obj.pk}", None)
         messages.success(request, "Объект зарегистрирован и доступен участникам архива.")
         return redirect("detail", pk)
+    state = undo.current(request, obj) if request.GET.get("edit") else None
+    if not state or request.GET.get("edit") != str(state.pk) or state.revision != obj.updated_at:
+        state = undo.start(request, obj)
     transcripts = obj.transcripts.filter(archive=obj.archive)
     return render(request, "pages/workspace.html", {
+        "state": state,
         "edit_form": ObjectForm(instance=obj) if obj.status == "registered" else None,
         "me": request.member, "classes": Object.Danger.choices,
         "senior": obj.archive.archive_memberships.filter(subject=request.person, role="senior").exists(),
         "title": "Редактор досье", "obj": obj, "people_count": obj.participants.count(),
         "transcripts": transcripts, "items": [
-            ("media", "Медиа", obj.media_files.all()),
-            ("artifact", "Артефакты", obj.artifacts.all()),
-            ("transcript", "Стенограммы", transcripts),
-            ("visual", "Визуализация", Visualization.objects.filter(object=obj)),
+            ("media", "Медиа", obj.media_files.all(), EXPLANATIONS["media"]),
+            ("artifact", "Артефакты", obj.artifacts.all(), EXPLANATIONS["artifact"]),
+            ("transcript", "Стенограммы", transcripts, EXPLANATIONS["transcript"]),
+            ("visual", "Визуализация", Visualization.objects.filter(object=obj), EXPLANATIONS["visual"]),
         ],
     })
 
+
+EXPLANATIONS = {
+    "media": "Фотографии, аудиозаписи и видео события. Чтобы описать файл в визуализации, свяжите его с артефактом.",
+    "artifact": "Предмет, документ или файл, связанный с событием. В таблицу досье попадут его номер, тип и примечание.",
+    "transcript": "Текст разговора с репликами участников. Запись открывается на отдельных листах по 1800 символов.",
+    "visual": "Наблюдения исследователя. Выберите артефакты и добавьте общий текст или отдельное пояснение к каждому.",
+}
 
 PARTS = {
     "media": (Media, MediaForm, "Медиа"),
@@ -315,6 +325,11 @@ def part(obj, kind, item_id):
 def part_edit(request, pk, kind, item_id=None):
     obj = owned(request, pk)
     item, form_class, title = part(obj, kind, item_id)
+    try:
+        state = undo.checked(request, obj)
+    except ValidationError as exc:
+        messages.error(request, exc.messages[0])
+        return redirect("workspace", pk)
     old = item.file if kind == "media" and item.pk else None
     shared = kind == "transcript" and item.pk and item.related_objects.exclude(pk=pk).exists()
     form = form_class(payload(request), request.FILES or None, instance=item)
@@ -330,21 +345,27 @@ def part_edit(request, pk, kind, item_id=None):
                     if kind == "transcript":
                         item.related_objects.add(obj)
                     if old and old.name != item.file.name:
-                        discard(old)
+                        undo.release(old, state)
                 obj.save(update_fields=["updated_at"])
+                undo.record(state, obj, kind)
         except ValidationError as exc:
             form.add_error(None, " ".join(exc.messages))
         else:
             messages.success(request, "Материал сохранён.")
-            return redirect("workspace", pk)
+            return redirect(undo.workspace_url(obj, state, kind))
     hint = "Общая стенограмма. Изменения сохранятся отдельной копией в этом досье." if shared else obj.title
-    return editor(request, title, form, reverse("workspace", args=[pk]), hint)
+    return editor(request, title, form, undo.workspace_url(obj, state, kind), hint + " · " + EXPLANATIONS[kind])
 
 
 @protected
 def part_delete(request, pk, kind, item_id):
     obj = owned(request, pk)
     item, _, title = part(obj, kind, item_id)
+    try:
+        state = undo.checked(request, obj)
+    except ValidationError as exc:
+        messages.error(request, exc.messages[0])
+        return redirect("workspace", pk)
     shared = kind == "transcript" and item.related_objects.exclude(pk=pk).exists()
     if request.method == "POST":
         try:
@@ -353,16 +374,45 @@ def part_delete(request, pk, kind, item_id):
                     item.related_objects.remove(obj)
                 else:
                     if kind == "media":
-                        discard(item.file)
+                        undo.release(item.file, state)
+                    if kind == "artifact" and item.depictions.exists():
+                        raise ValidationError("Артефакт выбран в визуализации.")
                     item.delete()
                 obj.save(update_fields=["updated_at"])
+                undo.record(state, obj, kind)
         except (ProtectedError, ValidationError):
             messages.error(request, "Материал связан с другими записями или обязателен для досье. "
                            "Сначала уберите зависимые связи либо замените содержимое.")
         else:
             messages.success(request, "Материал удалён из досье.")
-        return redirect("workspace", pk)
+        return redirect(undo.workspace_url(obj, state, kind))
     warning = ("Общая стенограмма останется в остальных досье." if shared else
-               "Материал будет удалён без возможности восстановления.")
+               "Материал будет удалён из этого досье.")
     return confirm(request, "Удалить материал", f"{title} · {item}. {warning}",
-                   reverse("workspace", args=[pk]))
+                   undo.workspace_url(obj, state, kind))
+
+
+@protected
+def part_reset(request, pk, kind):
+    obj = owned(request, pk)
+    if kind not in PARTS:
+        raise Http404
+    back = reverse("workspace", args=[pk])
+    try:
+        state = undo.checked(request, obj)
+        if not state or kind not in state.changed:
+            raise Http404
+        back = undo.workspace_url(obj, state, kind)
+        if request.method == "GET":
+            return confirm(request, "Обнулить всё",
+                           f"Раздел «{PARTS[kind][2]}» вернётся к состоянию на момент открытия редактора. "
+                           "Добавленные за этот сеанс записи раздела исчезнут. Остальные разделы сохранятся.", back)
+        undo.restore(obj, state, kind)
+    except ValidationError as exc:
+        messages.error(request, exc.messages[0])
+        return redirect(back)
+    except (ProtectedError, IntegrityError):
+        messages.error(request, "Раздел связан с другими материалами. Сначала отмените изменения в зависимом разделе.")
+    else:
+        messages.success(request, "Восстановлено состояние раздела при открытии редактора.")
+    return redirect(back)

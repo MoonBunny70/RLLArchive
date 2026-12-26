@@ -1,5 +1,6 @@
-{% extends 'pages/base.html' %}
-{% block content %}
+{% extends 'pages/stationery.html' %}
+{% block category %}Входящие сообщения{% endblock %}
+{% block document %}
 <div class="doc inbox">
   {% include 'pages/notification_panel.html' %}
   {% if items.has_other_pages %}

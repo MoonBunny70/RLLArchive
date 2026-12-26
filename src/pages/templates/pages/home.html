@@ -1,11 +1,12 @@
-{% extends 'pages/base.html' %}
-{% block content %}
-<div class="hero">
+{% extends 'pages/stationery.html' %}
+{% block category %}Закрытый архив воспоминаний{% endblock %}
+{% block document %}
+<div class="cover-page">
   <div>
-    <div class="mono red">■　Закрытый архив воспоминаний</div>
+    <div class="mono red">Фонд личных историй</div>
     <h1>RLL ARCHIVE</h1>
     <div class="mono slogan">Remember. Laugh. Love.</div>
-    <p>Здесь мы храним истории, которые помним вдвоём. Каждое событие получает номер и своё досье с фотографиями, разговорами и памятными вещами.</p>
+    <p>Соберите фотографии, разговоры и памятные вещи в одно досье. Пригласите тех, кто был рядом, и дополните историю вместе.</p>
     <div class="actions">
       {% if user.is_authenticated %}
         <a class="action go" href="{% url 'archive' %}">Открыть архив　→</a>
@@ -17,6 +18,10 @@
     </div>
     {% if not user.is_authenticated %}<p class="hint">Для просмотра досье зарегистрируйте профиль.</p>{% endif %}
   </div>
-  {% include 'pages/logo.html' %}
+  {% load static %}
+  <div class="cover-emblem">
+    <img src="{% static 'pages/RLL-LOGO-1.png' %}" alt="Эмблема RLL Archive">
+    <span class="secret">Секретно</span>
+  </div>
 </div>
 {% endblock %}

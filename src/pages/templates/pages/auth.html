@@ -1,17 +1,21 @@
-{% extends 'pages/base.html' %}
-{% block sheet %}02{% endblock %}
-{% block content %}
-<div class="hero">
+{% extends 'pages/stationery.html' %}
+{% block category %}{% if title %}Регистрация субъекта{% else %}Контроль доступа{% endif %}{% endblock %}
+{% block document %}
+<div class="entry-page">
   <div>
-    <h2>{{ title|default:"Вход" }}</h2>
+    <h2>{{ title|default:"Вход в архив" }}</h2>
     <form method="post">
       {% csrf_token %}
       {{ form.non_field_errors }}
+      <div class="entry-fields">
       {% for field in form %}
-        <label>{{ field.label }}{{ field }}</label>
+        <div class="input-{{ field.name }}">
+        {{ field.label_tag }} {{ field }}
         {{ field.errors }}
         {% if field.name == "password1" %}<div class="hint">{{ field.help_text|safe }}</div>{% endif %}
+        </div>
       {% endfor %}
+      </div>
       {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
       <div class="actions">
         {% if title %}
@@ -24,6 +28,6 @@
       </div>
     </form>
   </div>
-  {% include 'pages/logo.html' %}
+
 </div>
 {% endblock %}

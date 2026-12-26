@@ -201,7 +201,7 @@ def _apply(request, req, stack):
         raise ValidationError("Поля или состав участников изменились. Подайте новый запрос.")
     obj = form.save()
     if old_photo and old_photo != obj.photo.name:
-        from .editor import discard
+        from .undo import discard
         discard(Object(photo=old_photo).photo)
     for link in attachments:
         if link.kind == "cover":

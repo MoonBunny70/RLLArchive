@@ -183,11 +183,13 @@ class Attachment(models.Model):
             if isinstance(self, Artifact) and self.media_id:
                 self.personal_number = Media.objects.get(pk=self.media_id).personal_number
             else:
-                prefix = self.prefix
-                n = parent.sequences.get(prefix, 0) + 1
-                parent.sequences[prefix] = n
-                parent.save(update_fields=["sequences"])
-                self.personal_number = f"{parent.personal_number or 'DRAFT'}-{prefix}{n}"
+                base = f"{parent.personal_number or 'DRAFT'}-{self.prefix}"
+                used = set(type(self).objects.filter(object=parent, personal_number__startswith=base)
+                           .values_list("personal_number", flat=True))
+                n = 1
+                while f"{base}{n}" in used:
+                    n += 1
+                self.personal_number = f"{base}{n}"
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -570,3 +572,12 @@ class Notification(models.Model):
             models.UniqueConstraint(fields=["recipient", "request", "kind"], name="one_notification_per_event"),
         ]
         indexes = [models.Index(fields=["recipient", "read_at"], name="notification_unread")]
+
+class EditSession(models.Model):
+    """Private, temporary undo point for one editing session."""
+    object = models.ForeignKey(Object, on_delete=models.CASCADE)
+    subject = models.ForeignKey("accounts.Subject", on_delete=models.CASCADE)
+    initial = models.JSONField()
+    changed = models.JSONField(default=list)
+    revision = models.DateTimeField()
+    expires = models.DateTimeField(db_index=True)

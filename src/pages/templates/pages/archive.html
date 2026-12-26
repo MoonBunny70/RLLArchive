@@ -1,6 +1,6 @@
 {% extends 'pages/paper.html' %}
 {% load static %}
-{% block paper_styles %}<link rel="stylesheet" href="{% static 'pages/registry.css' %}">{% endblock %}
+{% block paper_styles %}<link rel="stylesheet" href="{% static 'pages/registry.css' %}?v=2">{% endblock %}
 {% block content %}
 <div class="registry-page">
   <div class="file-tools"><h1>Архив объектов</h1><span>Свои архивы · {{ owned_count }} / {{ archive_limit }}</span></div>

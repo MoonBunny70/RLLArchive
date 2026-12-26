@@ -124,6 +124,136 @@ class WebEditorTests(TestCase):
         self.assertNotContains(page, "Свет на воде")
         self.assertContains(page, "Медиаматериалы")
 
+    def test_reuse_first_free_number(self):
+        obj = self.draft()
+        def image():
+            return Media.objects.create(object=obj, media_type="image", file=photo())
+
+        first, middle, last = image(), image(), image()
+        middle.delete()
+        self.assertEqual(image().personal_number, "DRAFT-F2")
+        last.refresh_from_db()
+        self.assertEqual(last.personal_number, "DRAFT-F3")
+        linked = Artifact.objects.create(object=obj, media=first, artifact_type="image", description="Фото")
+        linked.delete()
+        self.assertEqual(Artifact.objects.create(object=obj, media=first, artifact_type="image",
+                                                 description="Фото").personal_number, "DRAFT-F1")
+        item = Artifact.objects.create(object=obj, artifact_type="item", description="Первый")
+        second = Artifact.objects.create(object=obj, artifact_type="item", description="Второй")
+        item.delete()
+        self.assertEqual(Artifact.objects.create(object=obj, artifact_type="item",
+                                                 description="Замена").personal_number, "DRAFT-1")
+        second.refresh_from_db()
+        self.assertEqual(second.personal_number, "DRAFT-2")
+
+    def test_restore_deleted_media_and_replaced_file(self):
+        obj = self.draft()
+        old = Media.objects.create(object=obj, media_type="image", file=photo())
+        original = old.file.name
+        page = self.client.get(reverse("workspace", args=[obj.pk]))
+        self.assertContains(page, 'class="action undo"', count=4)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.send("part_edit", obj.pk, "media", old.pk, file=photo("replacement.png"))
+            self.send("part_delete", obj.pk, "media", old.pk)
+        self.assertTrue(old.file.storage.exists(original))
+        self.send("part_new", obj.pk, "media", media_type="image", file=photo("another.png"))
+        added = obj.media_files.get()
+        self.assertEqual(added.personal_number, old.personal_number)
+        self.send("part_new", obj.pk, "artifact", artifact_type="item", description="Билет")
+        url = reverse("part_reset", args=[obj.pk, "media"])
+        self.assertContains(self.client.get(url), "момент открытия")
+        self.assertEqual(obj.media_files.get().pk, added.pk)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(url)
+        self.assertTrue(response.url.endswith("#media"))
+        self.assertEqual(obj.media_files.get().file.name, original)
+        self.assertTrue(old.file.storage.exists(original))
+        self.assertFalse(added.file.storage.exists(added.file.name))
+        self.assertEqual(obj.artifacts.get().description, "Билет")
+        self.send("part_reset", obj.pk, "artifact")
+        self.assertFalse(obj.artifacts.exists())
+
+    def test_reset_registered_visual_and_shared_transcript(self):
+        obj = self.draft()
+        other = Object.objects.create(archive=self.archive, author=self.author, title="Другое", description="Текст")
+        obj.participants.add(self.friend)
+        t = Transcript.objects.create(archive=self.archive, name="Разговор", content="До")
+        t.related_objects.add(obj, other)
+        item = Artifact.objects.create(object=obj, artifact_type="item", description="Ключ", visual_note="Бронза")
+        visual = Visualization.objects.create(object=obj, text="Металл")
+        visual.artifacts.add(item)
+        self.send("workspace", obj.pk)
+        self.client.get(reverse("workspace", args=[obj.pk]))
+        self.send("part_edit", obj.pk, "transcript", t.pk, name="Копия", content="После")
+        self.send("part_edit", obj.pk, "visual", visual.pk, text="Правка", artifacts=[item.pk],
+                  **{f"note_{item.pk}": "Сталь"})
+        self.send("part_reset", obj.pk, "visual")
+        item.refresh_from_db()
+        visual.refresh_from_db()
+        self.assertEqual(item.visual_note, "Бронза")
+        self.assertEqual(visual.text, "Металл")
+        self.assertEqual(obj.transcripts.get().content, "После")
+        self.send("part_reset", obj.pk, "transcript")
+        self.assertEqual(obj.transcripts.get(), t)
+        self.assertEqual(other.transcripts.get(), t)
+        self.assertEqual(Transcript.objects.count(), 1)
+
+    def test_restore_artifact_and_new_visual(self):
+        obj = self.draft()
+        old = Artifact.objects.create(object=obj, artifact_type="item", description="До")
+        self.client.get(reverse("workspace", args=[obj.pk]))
+        self.send("part_delete", obj.pk, "artifact", old.pk)
+        self.send("part_new", obj.pk, "artifact", artifact_type="item", description="После")
+        new = obj.artifacts.get()
+        self.send("part_new", obj.pk, "visual", text="Новое", artifacts=[new.pk])
+        self.send("part_reset", obj.pk, "artifact")
+        self.assertEqual(obj.artifacts.get(), new)
+        self.send("part_reset", obj.pk, "visual")
+        self.assertFalse(Visualization.objects.filter(object=obj).exists())
+        self.send("part_reset", obj.pk, "artifact")
+        self.assertEqual(obj.artifacts.get(), old)
+
+    def test_expired_session_cleanup(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from archive.models import EditSession
+        from .undo import cleanup_expired
+
+        obj = self.draft()
+        old = Media.objects.create(object=obj, media_type="image", file=photo())
+        state = self.client.get(reverse("workspace", args=[obj.pk])).context["state"]
+        with self.captureOnCommitCallbacks(execute=True):
+            self.send("part_delete", obj.pk, "media", old.pk)
+        self.assertTrue(old.file.storage.exists(old.file.name))
+        EditSession.objects.filter(pk=state.pk).update(expires=timezone.now() - timedelta(seconds=1))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(cleanup_expired(), 1)
+        self.assertFalse(old.file.storage.exists(old.file.name))
+
+    def test_resume_editor_and_keep_undo(self):
+        obj = self.draft()
+        url = reverse("workspace", args=[obj.pk])
+        state = self.client.get(url).context["state"]
+        token = f"?edit={state.pk}"
+        change = self.client.post(reverse("part_new", args=[obj.pk, "transcript"]) + token,
+                                  {"name": "Запись", "content": "Текст"})
+        self.assertEqual(change.url, url + token + "#transcript")
+        page = self.client.get(change.url)
+        self.assertEqual(page.context["state"].changed, ["transcript"])
+        self.assertContains(page, reverse("part_reset", args=[obj.pk, "transcript"]) + token)
+        fresh = self.client.get(url)
+        self.assertFalse(fresh.context["state"].changed)
+        self.client.post(reverse("part_reset", args=[obj.pk, "transcript"]) + token)
+        self.assertTrue(obj.transcripts.exists())
+
+    def test_reset_rejects_stale_session(self):
+        obj = self.draft()
+        self.client.get(reverse("workspace", args=[obj.pk]))
+        self.send("part_new", obj.pk, "transcript", name="Запись", content="Оригинал")
+        obj.save(update_fields=["updated_at"])
+        self.send("part_reset", obj.pk, "transcript")
+        self.assertTrue(obj.transcripts.exists())
+
     def test_identity_sheet(self):
         self.author.phone = "1234567890"
         self.author.save()

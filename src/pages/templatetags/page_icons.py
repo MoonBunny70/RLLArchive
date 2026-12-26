@@ -10,7 +10,7 @@ GROUPS = {
     "lock": {"login", "register", "join", "accept_invite", "permissions"},
     "team": {"members", "member_change", "invitations", "requests"},
     "edit": {"object_new", "object_edit", "object_delete", "part_new", "part_edit",
-             "part_delete", "propose", "propose_edit"},
+             "part_delete", "part_reset", "propose", "propose_edit"},
 }
 
 

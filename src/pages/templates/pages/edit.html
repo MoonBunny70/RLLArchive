@@ -1,11 +1,15 @@
-{% extends 'pages/base.html' %}
-{% block content %}
+{% extends 'pages/stationery.html' %}
+{% block category %}Редактор архива{% endblock %}
+{% block document %}
 <div class="doc">
   <a class="mono" href="{{ back }}">← Назад</a>
   <h2>{{ title }}</h2>
   {% if hint %}<div class="note">{{ hint }}</div>{% endif %}
   {% if form.avatar and user.subject.avatar %}<img class="portrait" src="{% url 'avatar' %}" alt="Текущее фото">{% endif %}
   {% if form.photo and form.instance.pk and form.instance.photo and not form.existing %}<img class="thumb" src="{% url 'cover' form.instance.pk %}" alt="Текущее фото объекта">{% endif %}
+  {% if form.instance.pk and form.instance.media_type == "image" %}
+    <button class="preview" type="button"><img width="130" height="98" src="{% url 'media' form.instance.pk %}" alt="Текущее изображение"> {{ form.instance.personal_number }}</button>
+  {% endif %}
   <form method="post" class="edit" enctype="multipart/form-data">
     {% csrf_token %}
     {% if form.is_visualization %}

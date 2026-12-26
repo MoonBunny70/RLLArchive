@@ -1,0 +1,102 @@
+#rll.desk main:has(.stationery) {margin:46px auto 0}
+#rll .stationery {
+  --ink:#292824;--mut:#615e53;--line:#b6ae9b;--red:#992f25;--paper:#fffdf5;
+  padding:4% 7% 3.5%;font-size:16px;line-height:1.55;
+}
+#rll .stationery .doc {min-height:0;padding:0}
+.form-head,.form-head a {display:flex;align-items:center}
+.form-head {gap:12px;justify-content:space-between;border-bottom:2px solid #34312c;padding:0 0 15px;margin-bottom:32px}
+#rll .form-head a {font:900 38px/1 Arial;letter-spacing:-.05em;gap:6px}
+.form-head img {width:66px;mix-blend-mode:multiply}
+.form-head .mono {text-align:right;color:#7a2c25;margin-top:12px}
+#rll .stationery .signoff {margin:54px 0 0}
+#rll .stationery .bars {color:#625e52}
+#rll .stationery h2 {font:800 clamp(25px,3.8vw,40px)/1.14 "Segoe UI",sans-serif;letter-spacing:-.035em;margin:12px 0 22px}
+#rll .stationery h3 {font:700 20px/1.3 "Segoe UI",sans-serif}
+#rll .stationery .edit {max-width:none;margin:24px 0 0}
+#rll .stationery .note,.section-info {padding:13px 17px;border-left:3px solid #9a3329;background:#6253370e;color:#39465a;font:italic 16px/1.5 Georgia,serif;margin:16px 0}
+#rll .stationery label {margin:0 0 6px;font-size:15px}
+#rll .stationery :is(input:not([type=checkbox],[type=radio],[type=hidden]),textarea,select) {
+  max-width:100%;min-width:0;background:#fffdf5a6;border:1px solid #bcb49f;border-bottom-color:#847e70;
+  padding:11px 12px;color:#213655;font:16px/1.45 "Segoe UI",sans-serif;
+}
+#rll .stationery :is(input,textarea,select):focus-visible {outline:2px solid #475970;outline-offset:1px}
+#rll .stationery :is(input,textarea,select):disabled {opacity:.65}
+#rll .stationery input::file-selector-button {font:600 14px "Segoe UI",sans-serif;background:#383735;color:white;border:0;padding:8px 12px;margin-right:10px;cursor:pointer}
+#rll .stationery .hint {margin-top:7px;line-height:1.5}
+#rll .stationery .field {margin-bottom:22px}
+#rll .stationery .block {scroll-margin-top:24px;border-top:2px solid #686253;padding-top:12px;margin-top:32px}
+#rll .stationery .block h3 {margin-top:0}
+#rll .stationery .tools {gap:10px 14px}
+#rll .stationery .action {display:inline-flex;align-items:center;justify-content:center;min-height:42px}
+#rll .stationery .action.go {color:#fffaf0;background:#982f24}
+#rll .stationery .undo {color:#882c24;border-color:#b4877a}
+#rll .stationery .undo:disabled {opacity:.52;cursor:default;color:#545044;border-color:#948d7c}
+#rll .stationery .line {padding:17px 0}
+#rll .stationery .line .tools {margin:10px 0 0;font-size:14px}
+#rll .stationery .line a {color:#293f5d;text-underline-offset:3px}
+#rll .stationery .line .danger {color:var(--red)}
+#rll .stationery .levels {padding:12px}
+#rll .stationery fieldset {min-inline-size:0}
+#rll .stationery .section-guide {display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 10px}
+#rll .section-guide a {padding:7px 10px;font:700 13px Consolas,monospace;border:1px solid #a69e8c}
+#rll .section-guide a:hover {background:#292c2d;color:white}
+#rll #main-fields {scroll-margin-top:150px}
+#rll .stationery .visual-choice {display:flow-root;padding:16px 0}
+.choice-summary {display:flex;gap:15px;align-items:center}
+.choice-summary>div {min-width:0}
+#rll .stationery .preview {
+  display:flex;align-items:center;width:fit-content;max-width:100%;margin:12px 0;
+  box-shadow:none;text-align:left;background:transparent;padding:0;font:14px Consolas,monospace;
+}
+#rll .stationery .preview img,#rll .stationery :is(.thumb,.portrait,.local-photo) {
+  width:min(190px,100%);height:138px;max-width:100%;object-fit:contain;filter:none;
+  padding:5px;border:1px solid #c8c0af;background:#fffdf6;margin:8px 0;
+  box-shadow:1px 2px 5px #34281522;
+}
+#rll .stationery .choice-summary .preview {width:min(27%,106px);flex:none;margin:0}
+#rll .stationery .choice-summary .preview img {width:100%;height:78px;margin:0}
+#rll .stationery .preview [hidden] {display:none}
+#rll .stationery .line .preview img {width:min(34%,140px);height:98px}
+#rll .stationery .explanation {margin-top:14px}
+#rll .stationery .local-photo:not([hidden]) {display:block;width:min(330px,100%);height:210px}
+#rll .stationery .form-head+.mono {display:inline-block}
+#rll .stationery .inbox-head h2 {margin:0}
+#rll .stationery .inbox-row button {padding:20px;gap:6px;font-size:16px}
+#rll .stationery .inbox-row strong {color:#213655;font:700 18px "Segoe UI",sans-serif}
+#rll .stationery .inbox-empty {padding:40px 10px;text-align:center;font:italic 18px Georgia,serif;color:#57554c}
+#rll .stationery .entry-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 22px}
+.entry-fields :is(.input-username,.input-password,.input-password1,.input-password2) {grid-column:1/-1}
+.entry-fields ul {padding-left:20px}
+.entry-page {max-width:680px;margin:auto}
+.entry-page:has(.input-password) {max-width:480px}
+.cover-page {display:grid;grid-template-columns:56% 44%;align-items:center;padding:26px 0}
+#rll .cover-page h1 {font:900 clamp(32px,5.7vw,60px)/1 Arial;letter-spacing:-.06em;margin:16px 0;white-space:nowrap}
+#rll .cover-page p {font:18px/1.55 Georgia,serif;margin:24px 0;color:#3d3932}
+#rll .cover-page .hint {font:14px/1.5 "Segoe UI",sans-serif}
+.cover-emblem {display:grid;justify-items:center;align-content:center}
+.cover-emblem img {width:108%;mix-blend-mode:multiply}
+.cover-emblem .secret {transform:rotate(-9deg)}
+#rll .stationery:has(.cover-page) .form-head {display:none}
+@media(max-width:680px) {
+  #rll.desk main:has(.stationery) {margin-top:28px}
+  #rll .stationery {padding:34px 6% 25px}
+  .form-head {margin-bottom:22px;padding-bottom:10px}
+  .form-head img {width:44px}
+  #rll .form-head a {font-size:26px}
+  .form-head .mono {margin-top:0;max-width:58%}
+  #rll .stationery .entry-fields {grid-template-columns:100%}
+  #rll .stationery .tools h3 {flex-basis:100%}
+  #rll .stationery .tools .action {font-size:13px;padding:10px}
+  .cover-page {grid-template-columns:100%;text-align:center;padding:0}
+  .cover-emblem {grid-row:1}
+  .cover-emblem img {width:min(62%,210px)}
+  #rll .cover-page h1 {font-size:clamp(29px,9vw,54px)}
+  #rll .cover-page .actions {justify-content:center}
+  #rll .stationery .preview img {width:42%;height:94px}
+  #rll .stationery .signoff {margin-top:40px}
+  #rll .stationery .signoff .bars {display:block;width:60px}
+}
+
+#rll .section-message {flex-basis:100%;margin-bottom:10px;padding:10px 14px}
+#rll .entry-page label {margin-top:0}

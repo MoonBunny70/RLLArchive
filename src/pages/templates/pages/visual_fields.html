@@ -8,10 +8,18 @@
   {{ form.artifacts.errors }} {{ form.media.errors }}
   {% for option, item, note in form.choices_with_notes %}
     <div class="visual-choice">
-      <label>{% if item.media.media_type == 'image' %}<img loading="lazy" src="{% url 'media' item.media_id %}" alt="">{% endif %}
-        {{ option.tag }} {{ item.personal_number }} · {{ item.get_artifact_type_display }}
-      </label>
-      <div class="hint">{{ item.description|truncatechars:130 }}</div>
+      <div class="choice-summary">
+        {% if item.media.media_type == 'image' %}
+          <button class="preview" type="button" aria-label="Увеличить {{ item.personal_number }}">
+            <img width="100" height="76" loading="lazy" src="{% url 'media' item.media_id %}" alt="{{ item.personal_number }}">
+            <span hidden>{{ item.personal_number }}</span>
+          </button>
+        {% endif %}
+        <div>
+          <label>{{ option.tag }} {{ item.personal_number }} · {{ item.get_artifact_type_display }}</label>
+          <div class="hint">{{ item.description|truncatechars:130 }}</div>
+        </div>
+      </div>
       <div class="explanation">{{ note.label_tag }} {{ note }} {{ note.errors }}</div>
     </div>
   {% empty %}<div class="hint">Сначала добавьте артефакты. Для медиа создайте связанный с файлом артефакт.</div>{% endfor %}

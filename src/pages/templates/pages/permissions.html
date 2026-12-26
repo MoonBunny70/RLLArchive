@@ -1,5 +1,5 @@
-{% extends 'pages/base.html' %}
-{% block content %}
+{% extends 'pages/stationery.html' %}
+{% block document %}
 <div class="doc">
   <a class="mono" href="{% url 'requests' me.archive_id %}">← Запросы</a>
   <h2>Разрешения · {{ me.archive.title }}</h2>

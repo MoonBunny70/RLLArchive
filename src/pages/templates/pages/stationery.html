@@ -1,0 +1,18 @@
+{% extends 'pages/paper.html' %}
+{% load static %}
+{% block paper_styles %}
+  <link rel="stylesheet" href="{% static 'pages/stationery.css' %}">
+  <script defer src="{% static 'pages/editor.js' %}"></script>
+{% endblock %}
+{% block content %}
+  <article class="sheet stationery">
+    {% include 'pages/clip.html' %}
+    <div class="form-head">
+      <a href="{% url 'home' %}" aria-label="RLL Archive"><img alt="" src="{% static 'pages/RLL-LOGO-1.png' %}">RLL</a>
+      <div class="mono">{% block category %}Управление архивом{% endblock %}</div>
+    </div>
+    {% block document %}{% endblock %}
+    <div class="signoff"><span>Конфиденциально</span><div class="bars"></div></div>
+    <div class="motto">Remember. Laugh. Love</div>
+  </article>
+{% endblock %}
