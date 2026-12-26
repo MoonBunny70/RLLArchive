@@ -10,8 +10,9 @@
   <script defer src="{% static 'pages/menu.js' %}"></script>
   <link rel="stylesheet" href="{% static 'pages/notifications.css' %}">
   <script defer src="{% static 'pages/notifications.js' %}"></script>
+  {% block head_extra %}{% endblock %}
 </head>
-<body id="rll">
+<body id="rll" class="{% block body_class %}{% endblock %}">
 <div class="scene">
   <header class="row">
     <div class="row">
@@ -36,12 +37,13 @@
     </div>
   </header>
   <main>
-    <div class="strip row mono"><span><strong>RLL</strong>　/　{{ title|default:"Вход" }}</span><div class="bars"></div></div>
+    {% block strip %}<div class="strip row mono"><span><strong>RLL</strong>　/　{{ title|default:"Вход" }}</span><div class="bars"></div></div>{% endblock %}
     {% for message in messages %}<div class="notice {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}
     {% block content %}{% endblock %}
-    <div class="tail row mono"><span class="stamp">{% block stamp %}Личное дело{% endblock %}</span><span>{% if user.is_authenticated %}Сеанс открыт{% else %}Доступ ограничен{% endif %}</span></div>
+    {% block tail %}<div class="tail row mono"><span class="stamp">{% block stamp %}Личное дело{% endblock %}</span><span>{% if user.is_authenticated %}Сеанс открыт{% else %}Доступ ограничен{% endif %}</span></div>
+    {% endblock %}
   </main>
-  <footer class="row mono"><span>RLL　/　<span class="wide">Remember. Laugh. Love.</span></span><span>Лист　{% block sheet %}01{% endblock %}</span></footer>
+  {% block footer %}<footer class="row mono"><span>RLL　/　<span class="wide">Remember. Laugh. Love.</span></span><span>Лист　{% block sheet %}01{% endblock %}</span></footer>{% endblock %}
 </div>
 <div class="shade" hidden></div>
 <nav id="menu" aria-label="Меню" inert>

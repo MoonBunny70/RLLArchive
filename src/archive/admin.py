@@ -43,6 +43,12 @@ class VisualizationForm(forms.ModelForm):
     def clean(self):
         data = super().clean()
         obj = data.get("object", self.instance.object if self.instance.pk else None)
+        for artifact in data.get("artifacts", []):
+            if artifact.object != obj or artifact.media_id:
+                raise forms.ValidationError("Выберите предметы этого объекта. Для файлов используйте раздел медиа.")
+        for link in data.get("references", []):
+            if not obj or not obj.related_objects.filter(pk=link.pk, archive=obj.archive, status="registered").exists():
+                raise forms.ValidationError("Выберите связанные досье этого архива.")
         for media in data.get("media", []):
             if media.object != obj or not media.artifacts.filter(object=obj).exists():
                 raise forms.ValidationError("Выберите медиа с артефактом этого объекта.")

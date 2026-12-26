@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="520">
+  <filter id="wood">
+    <feTurbulence baseFrequency=".003 .19" type="fractalNoise" numOctaves="4" stitchTiles="stitch" result="fibres"/>
+    <feTurbulence baseFrequency=".005 .012" numOctaves="3" type="fractalNoise" stitchTiles="stitch"/>
+    <feDisplacementMap in="fibres" scale="21" xChannelSelector="R" yChannelSelector="G"/>
+    <feColorMatrix values=".55 0 0 0 .08  .31 0 0 0 .036  .19 0 0 0 .025  0 0 0 0 1"/>
+  </filter>
+  <rect width="100%" height="100%" filter="url(#wood)"/>
+</svg>

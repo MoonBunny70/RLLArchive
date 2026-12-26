@@ -1,0 +1,10 @@
+{% url 'media' item.pk as source %}
+<figure>
+  {% if item.media_type == 'image' %}
+    <button class="preview" type="button"><img src="{{ source }}" loading="lazy" alt="{{ item.personal_number }}"><span>{{ item.personal_number }} · {{ item.caption }}</span></button>
+  {% else %}
+    {% if item.media_type == 'audio' %}<audio controls preload="metadata" src="{{ source }}?play=1"></audio>
+    {% else %}<video controls playsinline preload="metadata" src="{{ source }}?play=1"></video>{% endif %}
+    <figcaption><a href="{{ source }}" download>{{ item.personal_number }} · {{ item.caption }} ↓</a></figcaption>
+  {% endif %}
+</figure>

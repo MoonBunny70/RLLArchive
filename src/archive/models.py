@@ -118,7 +118,7 @@ class Object(models.Model):
     )
 
     title = models.CharField(
-        max_length=20,
+        max_length=40,
         verbose_name="Название",
     )
     description = models.TextField(
@@ -303,6 +303,13 @@ class Visualization(models.Model):
         blank=True,
         related_name="visualizations",
         verbose_name="Медиафайлы",
+    )
+
+    artifacts = models.ManyToManyField(
+        Artifact, blank=True, related_name="depictions", verbose_name="Артефакты на визуализации",
+    )
+    references = models.ManyToManyField(
+        Object, blank=True, related_name="depictions", verbose_name="Объекты на визуализации",
     )
 
     class Meta:

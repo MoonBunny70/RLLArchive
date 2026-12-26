@@ -13,6 +13,21 @@ def check_links(sender, instance, action, pk_set, **kwargs):
         raise ValidationError("Связи возможны только между разными объектами одного архива.")
 
 
+@receiver(m2m_changed, sender=Visualization.artifacts.through)
+@receiver(m2m_changed, sender=Visualization.references.through)
+def check_depictions(sender, instance, action, reverse, model, pk_set, **kwargs):
+    if action != "pre_add":
+        return
+    for target in model.objects.filter(pk__in=pk_set):
+        visual, item = (target, instance) if reverse else (instance, target)
+        if isinstance(item, Artifact):
+            if item.object_id != visual.object_id or item.media_id:
+                raise ValidationError("Выберите предмет этого объекта.")
+        elif not visual.object.related_objects.filter(pk=item.pk, archive_id=visual.object.archive_id,
+                                                      status="registered").exists():
+            raise ValidationError("Выберите связанное досье этого архива.")
+
+
 @receiver(m2m_changed, sender=Visualization.media.through)
 def check_media(sender, instance, action, reverse, model, pk_set, **kwargs):
     if action != "pre_add":

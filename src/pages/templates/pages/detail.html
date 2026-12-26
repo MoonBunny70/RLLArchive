@@ -1,43 +1,82 @@
 {% extends 'pages/base.html' %}
-{% block sheet %}05{% endblock %}
-{% block stamp %}Зарегистрирован{% endblock %}
+{% load static %}
+{% block head_extra %}
+<link rel="stylesheet" href="{% static 'pages/dossier.css' %}">
+<script defer src="{% static 'pages/dossier.js' %}"></script>
+{% endblock %}
+{% block body_class %}desk{% endblock %}
+{% block strip %}{% endblock %}
+{% block tail %}{% endblock %}
+{% block footer %}{% endblock %}
 {% block content %}
-<article class="doc dossier risk-{{ obj.danger }}">
-  <a class="mono" href="{% url 'archive' %}">← Все объекты</a>
-  <div class="risktext">Класс опасности · {{ obj.get_danger_display }}</div>
-  <h2>{{ obj.title }}</h2>
-  {% if editable %}<div class="tools"><a class="action go" href="{% url 'workspace' obj.pk %}">Редактировать досье</a></div>{% endif %}
-  <div class="pair">
-    <div>
-      <p class="mono red">{{ obj.archive.title }} · {{ obj.personal_number }}</p>
-      {% if obj.event_date %}<div class="line"><small>Дата события</small>{{ obj.event_date|date:"d.m.Y" }}</div>{% endif %}
-      <div class="line"><small>Дата фиксации</small>{{ obj.fixation_date|date:"d.m.Y" }}</div>
-      <div class="line"><small>Автор</small>{% include 'pages/person_link.html' with p=obj.author %}</div>
-      <div class="line"><small>Участники</small>
-        {% for person in obj.participants.all %}{% include 'pages/person_link.html' with p=person %}{% empty %}Нет сведений{% endfor %}
-      </div>
-      {% for item in obj.artifacts.all %}
-        <div class="line"><small>{{ item.personal_number }} · {{ item.get_artifact_type_display }}</small>{{ item.description }}</div>
-      {% endfor %}
-      {% for item in obj.media_files.all %}
-        <div class="line">{% include 'pages/media.html' %}</div>
-      {% endfor %}
-    </div>
-    <div>
-      {% if obj.photo %}<button class="preview" type="button"><img src="{% url 'cover' obj.pk %}" alt="Фото объекта"> Фото объекта</button>{% endif %}
-      <small>Описание объекта</small><p>{{ obj.description|linebreaksbr }}</p>
-      {% if obj.visualization %}
-        <small>Визуализация</small><p>{{ obj.visualization.text|linebreaksbr }}</p>
-        {% for item in visuals %}{% if item.media_type == 'image' %}
-          {% include 'pages/media.html' %}
-        {% endif %}{% endfor %}
-      {% endif %}
-      {% for t in transcripts %}
-        <div class="line"><small>Стенограмма · {{ t.name }}</small><div class="note">{{ t.content|linebreaksbr }}</div></div>
-      {% endfor %}
-      {% if obj.recommendations %}<small>Рекомендации исследователя</small><p>{{ obj.recommendations|linebreaksbr }}</p>{% endif %}
-      {% for link in links %}<div class="line"><a href="{% url 'detail' link.pk %}">{{ link.personal_number }} · {{ link.title }} →</a></div>{% endfor %}
-    </div>
+<div class="file-tools">
+  <a href="{% url 'archive' %}">← Все объекты</a>
+  <span>Лист {{ page }} / {{ sheet_count }}</span>
+  {% if editable %}<a href="{% url 'workspace' obj.pk %}">Редактировать досье</a>{% endif %}
+</div>
+<article class="sheet">
+  <svg class="clip" aria-hidden="true" viewBox="0 0 96 40">
+    <defs><linearGradient id="steel" x2="0" y2="1"><stop stop-color="#45433f"/><stop offset=".25" stop-color="#deddd6"/><stop offset=".6" stop-color="#79776f"/><stop offset="1" stop-color="#393938"/></linearGradient></defs>
+    <path d="M92 3v15q0 12-13 12H20a12 12 0 0 1 0-24h52" fill="none" stroke="url(#steel)" stroke-width="4" stroke-linecap="round"/>
+  </svg>
+  <div class="letterhead">
+    <div class="insignia"><div>RLL<img src="{% static 'pages/RLL-LOGO-1.png' %}" alt=""></div>Remember. Laugh. Love</div>
+    <dl>
+      <dt>Автор записи</dt><dd>{% include 'pages/person_link.html' with p=obj.author %}</dd>
+      <dt>Архив</dt><dd>{{ obj.archive.title }}</dd>
+      <dt>Дата события</dt><dd>{{ obj.event_date|date:"d.m.Y"|default:"Не указана" }}</dd>
+      <dt>Дата фиксации</dt><dd>{{ obj.fixation_date|date:"d.m.Y" }}</dd>
+    </dl>
   </div>
+  {% if record %}
+    <h1>ЗАПИСЬ ДИАЛОГА {{ obj.personal_number }}. СТЕНОГРАММА:</h1>
+    <div class="record-id">{{ record.name }} · Лист {{ part }} / {{ parts }}</div>
+    <div class="signal">{% if part == 1 %}<b>●</b> НАЧАЛО ЗАПИСИ{% else %}▶ ПРОДОЛЖЕНИЕ ЗАПИСИ{% endif %}</div>
+    <div class="dialogue">{{ dialogue }}</div>
+    <div class="signal">{% if part == parts %}■ КОНЕЦ ЗАПИСИ{% else %}Ⅱ ПРОДОЛЖЕНИЕ НА СЛЕДУЮЩЕМ ЛИСТЕ{% endif %}</div>
+  {% else %}
+    <div class="case-title">
+      <div><h1>Досье файла: {{ obj.personal_number }} ({{ obj.title }})</h1>
+      Класс опасности: <strong class="brush {{ obj.danger }}">{{ obj.get_danger_display }}</strong></div>
+      <span class="secret">Секретно</span>
+    </div>
+    <section>
+      {% if obj.photo %}<button class="preview print-photo" type="button"><img src="{% url 'cover' obj.pk %}" alt="Фото объекта"><span>{{ photo_name }}</span></button>{% endif %}
+      <strong>Описание:</strong> {{ obj.description|linebreaksbr }}
+    </section>
+    <section>
+      <h2>Перечень изъятых артефактов</h2>
+      <table>
+        <thead><tr><th>ID артефакта</th><th>Тип</th><th>Примечание</th></tr></thead>
+        <tbody>{% for item in obj.artifacts.all %}
+          <tr><td>{{ item.personal_number }}</td><td>{{ item.get_artifact_type_display }}</td><td>{{ item.description|linebreaksbr }}</td></tr>
+        {% empty %}<tr><td colspan="3">Артефакты не изымались</td></tr>{% endfor %}</tbody>
+      </table>
+    </section>
+    {% if obj.visualization %}
+    <section>
+      <h2>Детализация визуальных данных{% if numbers %} ({{ numbers|join:", " }}){% endif %}</h2>
+      {% if visuals %}<div class="exhibits">{% for item in visuals %}{% include 'pages/exhibit.html' %}{% endfor %}</div>{% endif %}
+      {{ obj.visualization.text|linebreaksbr }}
+    </section>
+    {% endif %}
+    {% if extras %}<section><h2>Медиаматериалы</h2><div class="supplements">{% for item in extras %}{% include 'pages/exhibit.html' %}{% endfor %}</div></section>{% endif %}
+    <section><strong>Рекомендации исследователя:</strong> {{ obj.recommendations|default:"Нет рекомендаций"|linebreaksbr }}</section>
+    <section class="attachments">
+      <h2>Прилагаемые файлы</h2>
+      <div><strong>Субъекты</strong><div>{% for person in obj.participants.all %}{% include 'pages/person_link.html' with p=person %}{% empty %}Нет сведений{% endfor %}</div></div>
+      <div><strong>Связанные объекты</strong><div>{% for link in links %}<a href="{% url 'detail' link.pk %}">{{ link.personal_number }} ({{ link.title }}) ↗</a>{% empty %}Нет связанных объектов{% endfor %}</div></div>
+    </section>
+  {% endif %}
+  <div class="signoff">
+    <span>Конфиденциально</span>
+    <svg viewBox="0 0 186 70" aria-label="Подпись" role="img"><path d="{{ signature }}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+  </div>
+  <div class="turns" role="navigation" aria-label="Листы досье">
+    {% if page > 1 %}<a rel="prev" href="?page={{ page|add:'-1' }}">← {% if page == 2 %}К досье{% else %}Назад{% endif %}</a>{% endif %}
+    <span>{{ page }} / {{ sheet_count }}</span>
+    {% if page < sheet_count %}<a rel="next" href="?page={{ page|add:'1' }}">{% if page == 1 %}Стенограмма{% else %}Далее{% endif %} →</a>{% endif %}
+  </div>
+  <div class="motto">Remember. Laugh. Love</div>
 </article>
 {% endblock %}

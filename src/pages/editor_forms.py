@@ -78,6 +78,7 @@ class ObjectForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         obj = self.instance
+        self.fields["title"].help_text = "До 40 символов."
         self.fields["danger"].required = False
         self.fields["photo"].help_text = "Обложка карточки в архиве. JPG, PNG или WebP до 10 МБ."
         if not obj.photo:
@@ -135,12 +136,20 @@ class TranscriptForm(forms.ModelForm):
 class VisualizationForm(forms.ModelForm):
     class Meta:
         model = Visualization
-        fields = ("text", "media")
-        widgets = {"media": forms.CheckboxSelectMultiple, "text": forms.Textarea(attrs={"rows": 6})}
+        fields = ("text", "artifacts", "references", "media")
+        widgets = {
+            "text": forms.Textarea(attrs={"rows": 6}),
+            "media": forms.CheckboxSelectMultiple,
+            "artifacts": forms.CheckboxSelectMultiple,
+            "references": forms.CheckboxSelectMultiple,
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         obj = self.instance.object
+        self.fields["artifacts"].queryset = obj.artifacts.filter(media=None)
+        self.fields["references"].queryset = obj.related_objects.filter(archive=obj.archive, status="registered")
+        self.fields["references"].help_text = "Сначала укажите связанные объекты в основной форме досье."
         self.fields["media"].queryset = obj.media_files.filter(artifacts__object=obj)
         self.fields["media"].help_text = "Сначала добавьте медиа и соответствующий артефакт."
 

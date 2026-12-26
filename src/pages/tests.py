@@ -38,6 +38,64 @@ class ArchiveFlow(TestCase):
         return Media.objects.create(object=obj, media_type="image",
                                     file=SimpleUploadedFile("lake.png", b"private"))
 
+    def test_dossier_pages(self):
+        self.client.force_login(self.user)
+        obj = self.draft
+        self.complete(obj)
+        record = obj.transcripts.get()
+        record.content = "я" * 1798 + "\r\n🌒!"
+        record.save()
+        Transcript.objects.create(archive=self.archive, name="Вторая", content="б" * 1800).related_objects.add(obj)
+        register_object(obj.pk)
+        path = reverse("detail", args=[obj.pk])
+        first, start, end, last = [self.client.get(path, {"page": n}) for n in range(1, 5)]
+        self.assertContains(first, 'rel="next" href="?page=2"')
+        self.assertContains(first, "Лист 1 / 4")
+        self.assertContains(start, "НАЧАЛО ЗАПИСИ")
+        self.assertNotContains(start, "КОНЕЦ ЗАПИСИ")
+        self.assertEqual(start.context["dialogue"], "я" * 1798 + "\n🌒")
+        self.assertEqual(end.context["dialogue"], "!")
+        self.assertContains(end, "КОНЕЦ ЗАПИСИ")
+        self.assertContains(last, "б" * 1800)
+        self.assertNotContains(last, 'rel="next"')
+        self.assertEqual(first.context["signature"], last.context["signature"])
+        for n in ["abc", 0, 5]:
+            self.assertEqual(self.client.get(path, {"page": n}).status_code, 404)
+
+    def test_visual_selection(self):
+        from .editor_forms import ObjectForm, VisualizationForm
+        obj = self.draft
+        visual = self.complete(obj)
+        other = self.make_draft(self.archive)
+        self.complete(other)
+        register_object(other.pk)
+        obj.related_objects.add(other)
+        artifact = Artifact.objects.create(object=obj, artifact_type="item", description="Билет")
+        foreign = Artifact.objects.create(object=other, artifact_type="item", description="Чужой")
+        data = dict(text="Кадр", artifacts=[artifact.pk], references=[other.pk])
+        self.assertFalse(VisualizationForm(dict(data, artifacts=[foreign.pk]), instance=visual).is_valid())
+        form = VisualizationForm(data, instance=visual)
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        self.assertEqual(ObjectForm(instance=obj).fields["title"].max_length, 40)
+        register_object(obj.pk)
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("detail", args=[obj.pk]))
+        self.assertContains(response, "Детализация визуальных данных (RLL-002-1, RLL-001)")
+
+    def test_playback(self):
+        self.client.force_login(self.user)
+        media = Media.objects.create(object=self.draft, media_type="audio",
+                                     file=SimpleUploadedFile("voice.mp3", b"private"))
+        path = reverse("media", args=[media.pk]) + "?play=1"
+        response = self.client.get(path, HTTP_RANGE="bytes=1-3")
+        self.assertEqual(response.status_code, 206)
+        self.assertEqual(response["Content-Range"], "bytes 1-3/7")
+        self.assertEqual(b"".join(response.streaming_content), b"riv")
+        self.assertEqual(self.client.get(path, HTTP_RANGE="bytes=7-").status_code, 416)
+        Membership.objects.filter(subject=self.owner).update(status="suspended")
+        self.assertEqual(self.client.get(path).status_code, 404)
+
     def test_guest(self):
         page = self.client.get("/")
         self.assertContains(page, "RLL-LOGO-1.png")
@@ -103,7 +161,8 @@ class ArchiveFlow(TestCase):
             with self.assertRaises(ValueError):
                 register_object(obj.pk)
         self.assertContains(self.client.get("/archive/"), "Ночь у озера", count=1)
-        self.assertContains(self.client.get(path), "Привет")
+        self.assertNotContains(self.client.get(path), "Привет")
+        self.assertContains(self.client.get(path, {"page": 2}), "Привет")
         Membership.objects.filter(subject=self.owner).update(status="suspended")
         self.assertEqual(self.client.get(path).status_code, 404)
         self.assertEqual(self.client.get("/files/1/").status_code, 404)

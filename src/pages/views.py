@@ -9,7 +9,9 @@ from django.views.decorators.cache import never_cache
 from accounts.models import Subject
 from archive.models import Archive, Media, Membership, Object
 from . import workflow as wf
+from .dossier import dossier_page
 from .forms import RegistrationForm
+from .playback import play
 
 
 def home(request):
@@ -86,9 +88,8 @@ def detail(request, pk):
         "title": obj.personal_number, "obj": obj,
         "editable": obj.author.user_id == request.user.pk and memberships(request.user).filter(
             archive=obj.archive, role__in=["senior", "junior"]).exists(),
-        "links": visible_objects(request.user).filter(archive=obj.archive, related_objects=obj),
-        "transcripts": obj.transcripts.filter(archive=obj.archive),
-        "visuals": obj.media_files.filter(visualizations__object=obj, artifacts__object=obj),
+        **dossier_page(obj, visible_objects(request.user).filter(archive=obj.archive, related_objects=obj),
+                       request.GET.get("page", "1")),
     })
 
 
@@ -116,6 +117,8 @@ def avatar(request):
 @login_required
 def media(request, pk):
     item = get_object_or_404(Media, pk=pk, object__in=readable(request.user))
+    if request.GET.get("play") == "1" and item.media_type in {"audio", "video"}:
+        return play(request, item)
     return private_file(item.file, item.media_type == Media.MediaType.IMAGE)
 
 
