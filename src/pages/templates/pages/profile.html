@@ -1,29 +1,68 @@
-{% extends 'pages/base.html' %}
-{% block sheet %}03{% endblock %}
+{% extends 'pages/paper.html' %}
+{% load static %}
+{% block paper_styles %}<link rel="stylesheet" href="{% static 'pages/subject.css' %}">{% endblock %}
 {% block content %}
-<div class="doc">
-  {% if person %}
-  <div class="pair">
-    <div>
-      {% if person.avatar %}<img class="art" src="{% url 'avatar' %}" alt="Фото субъекта">{% else %}{% include 'pages/logo.html' %}{% endif %}
+<div class="file-tools">
+  {% if object_id %}<a href="{% url 'detail' object_id %}">← Вернуться к досье</a>
+  {% else %}<a href="{% url 'archive' %}">← Открыть архив</a>
+    {% if person %}<a href="{% url 'profile_edit' %}">Изменить профиль и фото</a>{% endif %}
+  {% endif %}
+</div>
+<article class="sheet subject-file">
+{% if person %}
+  <div class="identity">
+    <div class="portrait-mount">
+      {% if person.avatar %}
+        <button class="preview" type="button">
+          <img src="{% if object_id %}{% url 'person_avatar' object_id person.pk %}{% else %}{% url 'avatar' %}{% endif %}" alt="Фотография субъекта">
+          <span>{{ person.personal_number }}</span>
+        </button>
+      {% else %}
+        <div class="photo-blank"><img src="{% static 'pages/RLL-LOGO-1.png' %}" alt="RLL"><span>Фото отсутствует</span></div>
+      {% endif %}
+      {% include 'pages/clip.html' %}
     </div>
-    <div>
-      <small class="red">Личное дело　/　{{ person.personal_number }}</small>
-      <h2>{{ person.first_name }} {{ person.last_name }}</h2>
-      <div class="note">{{ person.profile_status|default:"Статус пока не задан" }}</div>
-      <div class="line"><small>Логин</small>{{ user.username }}</div>
-      <div class="line"><small>Состояние профиля</small>{{ person.get_status_display }}</div>
-      <div class="line"><small>Дата регистрации</small>{{ person.registered_at|date:'d.m.Y' }}</div>
-      {% if person.email %}<div class="line"><small>Почта</small>{{ person.email }}</div>{% endif %}
-      {% if person.hometown %}<div class="line"><small>Родной город</small>{{ person.hometown }}</div>{% endif %}
-      {% if person.hobbies %}<div class="line"><small>Хобби</small>{{ person.hobbies }}</div>{% endif %}
-      {% for m in memberships %}<div class="line"><small>{{ m.archive.title }}</small>{{ m.get_role_display }}</div>{% empty %}Нет доступных архивов.{% endfor %}
-      <div class="actions"><a class="action go" href="{% url 'archive' %}">Открыть архив　→</a>
-        <a class="action" href="{% url 'profile_edit' %}">Изменить профиль и фото</a>
-        <a class="danger" href="{% url 'profile_delete' %}">Удалить профиль</a>
+    <div class="identity-heading">
+      <div class="registry">
+        <div><span>Дата регистрации</span><time datetime="{{ person.registered_at|date:'Y-m-d' }}">{{ person.registered_at|date:"d.m.Y" }}</time>
+          {% include 'pages/signature.html' %}
+        </div>
+        <img src="{% static 'pages/RLL-LOGO-1.png' %}" alt="RLL">
       </div>
+      <div class="subject-index">RLL &nbsp; / &nbsp; {{ person.personal_number }}</div>
+      <h1>ДОСЬЕ ЛИЧНОСТИ</h1>
     </div>
   </div>
-  {% else %}<p>У аккаунта нет активного субъекта. Обратитесь к администратору для привязки профиля.</p>{% endif %}
-</div>
+  <div class="personal-note"><strong>Личный статус</strong><div>{{ person.profile_status|default:"Статус пока не задан"|linebreaksbr }}</div></div>
+  <dl class="facts">
+    <div class="full name"><dt>Фамилия, имя, отчество</dt><dd>{{ person.last_name }} {{ person.first_name }}{% if person.patronymic %} {{ person.patronymic }}{% endif %}</dd></div>
+    <div><dt>Личный номер</dt><dd>{{ person.personal_number }}</dd></div>
+    <div><dt>Статус профиля</dt><dd><i class="state-{{ person.status }}"></i>{{ person.get_status_display }}</dd></div>
+    <div><dt>Дата рождения</dt><dd>{{ private.birth_date|date:"d.m.Y"|default:"Засекречено" }}</dd></div>
+    <div><dt>Пол</dt><dd>{{ person.get_gender_display }}</dd></div>
+    <div><dt>Возраст</dt><dd>{{ age|default_if_none:"Засекречено" }}</dd></div>
+    <div><dt>Рост / вес</dt><dd>{% if private.height or private.weight %}{% if private.height %}{{ private.height|floatformat:"-1" }} см{% else %}Засекречено{% endif %} / {% if private.weight %}{{ private.weight|floatformat:"-1" }} кг{% else %}Засекречено{% endif %}{% else %}Засекречено{% endif %}</dd></div>
+    <div class="half"><dt>Телефон</dt><dd>Засекречено</dd></div>
+    <div class="half"><dt>Почта</dt><dd>{{ private.email|default:"Засекречено" }}</dd></div>
+    <div class="half"><dt>Семейное положение</dt><dd>{{ private.get_marital_status_display|default:"Засекречено" }}</dd></div>
+    <div class="half"><dt>Родной город</dt><dd>{{ private.hometown|default:"Засекречено" }}</dd></div>
+    <div class="half"><dt>Отношение к курению</dt><dd>{{ private.get_smoking_attitude_display|default:"Засекречено" }}</dd></div>
+    <div class="half"><dt>Отношение к алкоголю</dt><dd>{{ private.get_alcohol_attitude_display|default:"Засекречено" }}</dd></div>
+    <div class="full"><dt>Хобби</dt><dd>{{ private.hobbies|default:"Засекречено"|linebreaksbr }}</dd></div>
+  </dl>
+  {% if not object_id %}
+    <div class="access-list">
+      <h2>Допуск к архивам</h2>
+      {% for m in memberships %}<div><a href="{% url 'archive' %}">{{ m.archive.title }}</a><span>{{ m.get_role_display }}</span></div>{% empty %}Нет доступных архивов.{% endfor %}
+    </div>
+  {% endif %}
+  <div class="signoff"><span>Конфиденциально</span><div class="file-number">{{ person.personal_number }} &nbsp; / &nbsp; 01</div></div>
+{% else %}
+  <p>У аккаунта нет активного субъекта. Обратитесь к администратору для привязки профиля.</p>
+{% endif %}
+  <div class="motto">Remember. Laugh. Love</div>
+</article>
+{% if person and not object_id %}
+<div class="file-tools account-tools"><span>Логин · {{ user.username }}</span><a href="{% url 'profile_delete' %}">Удалить профиль</a></div>
+{% endif %}
 {% endblock %}

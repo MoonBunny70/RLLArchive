@@ -2,6 +2,7 @@ from pathlib import Path
 
 from django import forms
 from django.db.models import Q
+from django.utils import timezone
 
 from accounts.models import Subject
 from archive.models import Archive, Artifact, Media, Membership, Object, Transcript, Visualization
@@ -14,14 +15,22 @@ class ProfileForm(forms.ModelForm):
 
     class Meta:
         model = Subject
-        fields = ("first_name", "last_name", "patronymic", "profile_status", "avatar",
-                  "remove_avatar", "email", "birth_date", "hometown", "hobbies", "phone",
-                  "height", "weight", "marital_status", "smoking_attitude", "alcohol_attitude")
+        fields = ("last_name", "first_name", "patronymic", "avatar", "remove_avatar", "profile_status",
+                  "birth_date", "height", "weight", "email", "marital_status", "hometown",
+                  "smoking_attitude", "alcohol_attitude", "hobbies")
+        labels = {"height": "Рост, см", "weight": "Вес, кг", "profile_status": "Личный статус"}
+        help_texts = {"profile_status": "Этот текст видят участники архива, открывшие ваше досье."}
         widgets = {
             "profile_status": forms.Textarea(attrs={"rows": 3, "maxlength": 200}),
             "birth_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "hobbies": forms.Textarea(attrs={"rows": 3}),
         }
+
+    def clean_birth_date(self):
+        birth = self.cleaned_data.get("birth_date")
+        if birth and birth > timezone.localdate():
+            raise forms.ValidationError("Дата рождения не может быть в будущем.")
+        return birth
 
     def clean_avatar(self):
         image = self.cleaned_data["avatar"]

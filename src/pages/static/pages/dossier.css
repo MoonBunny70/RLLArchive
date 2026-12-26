@@ -1,14 +1,12 @@
-#rll.desk {
-  background: #281c14;
-  --lamp: 32%;
-}
+#rll.desk {background:#171c20}
 #rll.desk .scene {
-  min-height: 100vh;
-  padding-bottom: 70px;
+  min-height:100vh;
+  padding-bottom:70px;
   background:
-    radial-gradient(ellipse at 38% var(--lamp), #ffc97b15, #130e0a70 55%, #090706d9 97%) fixed,
-    repeating-linear-gradient(0deg,#180e0880 0 1px,#e6ac7622 2px,transparent 4px 190px),
-    url("grain.svg"),url("desk.svg");
+    linear-gradient(#e9f2ff06 1px,transparent 1px) 50% 0 / 44px 44px,
+    linear-gradient(90deg,#e9f2ff06 1px,transparent 1px) 50% 0 / 44px 44px,
+    radial-gradient(ellipse 85% 890px at 50% 0,#424b50,transparent),
+    #171c20;
 }
 #rll.desk main {
   width: min(91%, 920px);
@@ -36,20 +34,20 @@
   font:17px/1.65 "Segoe UI", Arial, sans-serif;
   letter-spacing:.014em;
   overflow-wrap:anywhere;
-  box-shadow:9px 16px 30px #090400b3;
+  box-shadow:0 14px 30px #080b0f80;
 }
 .sheet::before,.sheet::after {
   content:"";
   position:absolute;
   inset:0;
   z-index:-1;
-  background:url("grain.svg"),linear-gradient(112deg,#f3ead4,#c4baa8);
+  background:linear-gradient(112deg,#f3ead4,#c4baa8);
   transform:rotate(-.47deg) translate(-6px,-3px);
   box-shadow:1px 2px 6px #160e0970;
 }
 .sheet::after {
   transform:none;
-  background:url("grain.svg"),linear-gradient(98deg,#85714718,transparent 5%,transparent 84%,#55452912),
+  background:linear-gradient(98deg,#85714718,transparent 5%,transparent 84%,#55452912),
     radial-gradient(ellipse at 22% 8%,#fffdf3,#f1ebdb 65%,#e0dbce);
   box-shadow:inset 0 1px 2px white,2px 2px 5px #20150e70;
 }
@@ -72,7 +70,7 @@
 .brush.gamma {--paint:#e95a51}
 .brush:before,.brush:after {
   content:"";position:absolute;inset:-1px -3px;
-  z-index:-1;background:url("grain.svg"),var(--paint);opacity:.56;
+  z-index:-1;background:var(--paint);opacity:.56;
   transform:rotate(-3deg);
   clip-path:polygon(0 11%,19% 5%,84% 1%,99% 7%,95% 16%,100% 23%,96% 33%,100% 50%,95% 63%,98% 90%,71% 97%,4% 100%,8% 89%,0 88%,5% 69%,1% 55%,4% 23%);
 }
@@ -98,7 +96,7 @@
 #rll .sheet .print-photo {--tilt:1.8deg;position:relative}
 .print-photo:before {content:"";position:absolute;top:-11px;left:30%;height:26px;width:40%;background:#dfcf9e99;box-shadow:0 1px 2px #32260c21;transform:rotate(-6deg)}
 #rll .sheet .preview img {display:block;width:100%;height:auto;max-height:320px;object-fit:contain;filter:grayscale(.76) sepia(.13);transition:filter .35s;border:none}
-#rll .sheet .preview:hover {opacity:1;box-shadow:2px 7px 15px #27180450;transform:rotate(var(--angle,0deg)) translateY(-3px)}
+#rll .sheet .preview:hover {opacity:1;box-shadow:2px 7px 15px #27180450;transform:rotate(0deg) translateY(-3px)}
 #rll .sheet .preview:hover img {filter:none}
 .sheet figcaption,.sheet .preview span {display:block;text-align:center;padding:8px 0;font:13px/1.4 Consolas,monospace;color:#433d36}
 .sheet .attachments>div {display:grid;grid-template-columns:29% 1fr;border-top:1px solid #99917f;padding:14px 0;gap:10px;font-size:15px}

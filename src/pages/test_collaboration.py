@@ -183,8 +183,12 @@ class CollaborationTests(TestCase):
         self.assertContains(self.client.get("/archive/"), "risk-gamma")
         self.assertContains(self.client.get(reverse("workspace", args=[obj.pk])), "Отмена")
         self.assertContains(self.client.get(reverse("detail", args=[obj.pk])), "person-link", count=3)
+        Subject.objects.filter(pk=self.reader.pk).update(hobbies="Личная запись", phone="9876543210",
+                                                      birth_date="2001-08-16", email="hidden@example.org")
         profile = self.client.get(reverse("person", args=[obj.pk, self.reader.pk]))
         self.assertContains(profile, "reader")
+        for value in ["Личная запись", "9876543210", "16.08.2001", "hidden@example.org", "Изменить профиль"]:
+            self.assertNotContains(profile, value)
         self.assertNotContains(profile, self.reader.user.email)
         self.assertEqual(self.client.get(reverse("person", args=[obj.pk, self.junior.pk])).status_code, 404)
 

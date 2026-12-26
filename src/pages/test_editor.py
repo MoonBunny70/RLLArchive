@@ -1,4 +1,6 @@
 import tempfile
+from datetime import date
+from unittest.mock import patch
 from io import BytesIO
 
 from django.contrib.auth.models import User
@@ -64,6 +66,30 @@ class WebEditorTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.send("profile_edit", **values, remove_avatar="on")
         self.assertEqual(self.client.get("/profile/avatar/").status_code, 404)
+
+    def test_identity_sheet(self):
+        self.author.phone = "1234567890"
+        self.author.save()
+        self.assertNotContains(self.client.get("/profile/edit/"), 'name="phone"')
+        self.assertContains(self.client.get("/profile/"), "<dt>Возраст</dt><dd>Засекречено</dd>")
+        self.send("profile_edit", first_name="Иван", last_name="Орлов", patronymic="Петрович",
+                  birth_date="2000-03-22", height="180", weight="74.5", phone="not saved",
+                  marital_status="single", smoking_attitude="never", alcohol_attitude="never",
+                  email="ivan@example.org", hometown="Москва", hobbies="Музыка")
+        self.author.refresh_from_db()
+        self.assertEqual(self.author.phone, "1234567890")
+        with patch("pages.views.timezone.localdate", return_value=date(2026, 3, 21)):
+            page = self.client.get("/profile/")
+        for value in ["Орлов Иван Петрович", "ДОСЬЕ ЛИЧНОСТИ", "22.03.2000", "180 см / 74,5 кг",
+                      "Не состоит в браке", "Не курит", "Не употребляет", "ivan@example.org",
+                      "Москва", "Музыка", "Конфиденциально", "icons/subject.svg"]:
+            self.assertContains(page, value)
+        self.assertNotContains(page, self.author.phone)
+        self.assertEqual(page.context["age"], 25)
+        with patch("pages.views.timezone.localdate", return_value=date(2026, 3, 22)):
+            updated = self.client.get("/profile/")
+        self.assertEqual(updated.context["age"], 26)
+        self.assertEqual(updated.context["signature"], page.context["signature"])
 
     def test_web_dossier(self):
         a = self.archive.pk

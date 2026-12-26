@@ -8,9 +8,9 @@ from django.http import Http404
 PAGE_SIZE = 1800
 
 
-def signature(obj):
+def signature(seed):
     # Reproduce the same pen strokes on every sheet of this file.
-    rng = Random(f"RLL-{obj.archive_id}-{obj.pk}")
+    rng = Random(seed)
     strokes = ["M5 45 Q75 -25 31 37 T63 24 C50 2 14 95 59 42"]
     for x in range(59, 130, 10):
         strokes.append(f"C{x+24} {rng.randrange(-12, 35)} {x-9} {rng.randrange(49, 68)} {x+10} 42")
@@ -24,7 +24,7 @@ def dossier_page(obj, links, number):
     except ValueError:
         raise Http404
     total = 1
-    context = {"page": page, "signature": signature(obj)}
+    context = {"page": page, "signature": signature(f"RLL-{obj.archive_id}-{obj.pk}")}
     records = obj.transcripts.filter(archive=obj.archive).order_by("fixation_date", "pk")
     # Count logical line breaks once, even for text submitted by Windows browsers.
     content = Replace(Replace("content", Value("\r\n"), Value("\n")), Value("\r"), Value("\n"))

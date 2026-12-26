@@ -1,4 +1,4 @@
-{% load static inbox %}
+{% load static inbox page_icons %}
 <!doctype html>
 <html lang="ru">
 <head>
@@ -6,7 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title|default:"Вход" }} — RLL Archive</title>
   <link rel="stylesheet" href="{% static 'pages/archive.css' %}">
-  <link rel="icon" href="{% static 'pages/RLL-LOGO-1.png' %}">
+  {% page_icon request.resolver_match.url_name as icon %}
+  <link rel="icon" type="image/svg+xml" href="{% static icon %}">
   <script defer src="{% static 'pages/menu.js' %}"></script>
   <link rel="stylesheet" href="{% static 'pages/notifications.css' %}">
   <script defer src="{% static 'pages/notifications.js' %}"></script>

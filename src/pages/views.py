@@ -5,11 +5,12 @@ from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
+from django.utils import timezone
 
 from accounts.models import Subject
 from archive.models import Archive, Media, Membership, Object
 from . import workflow as wf
-from .dossier import dossier_page
+from .dossier import dossier_page, signature
 from .forms import RegistrationForm
 from .playback import play
 
@@ -49,14 +50,25 @@ def visible_objects(user):
     ).select_related("archive", "author").order_by("-registered_at", "-pk")
 
 
+def subject_file(request, subject, object_id=None):
+    context = {"title": "Досье личности", "person": subject, "object_id": object_id, "age": None}
+    if subject:
+        context["signature"] = signature(f"subject-{subject.pk}")
+        if object_id is None:
+            context["private"] = subject
+            context["memberships"] = memberships(request.user)
+            birth = subject.birth_date
+            today = timezone.localdate()
+            if birth and birth <= today:
+                context["age"] = today.year - birth.year - ((today.month, today.day) < (birth.month, birth.day))
+    return render(request, "pages/profile.html", context)
+
+
 @never_cache
 @login_required
 def profile(request):
-    return render(request, "pages/profile.html", {
-        "title": "Профиль субъекта",
-        "person": Subject.objects.filter(user=request.user, status=Subject.Status.ACTIVE).first(),
-        "memberships": memberships(request.user),
-    })
+    subject = Subject.objects.filter(user=request.user, status=Subject.Status.ACTIVE).first()
+    return subject_file(request, subject)
 
 
 @never_cache
@@ -149,9 +161,7 @@ def person(request, pk, sid):
     subject = dossier_subject(request.user, pk, sid)
     if subject.user_id == request.user.pk:
         return redirect("profile")
-    return render(request, "pages/person.html", {
-        "title": "Субъект", "person": subject, "object_id": pk,
-    })
+    return subject_file(request, subject, pk)
 
 
 @never_cache
