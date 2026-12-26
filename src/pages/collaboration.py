@@ -272,6 +272,7 @@ def decide(request, pk, rid):
     req.decided_at = timezone.now()
     req.comment = request.POST.get("comment", "")[:300]
     req.save()
+    wf.notify(req)
     wf.audit(request.person, me.archive, req.get_status_display() + " · " + req.get_action_display(),
              req, req.author)
     messages.success(request, req.get_status_display())

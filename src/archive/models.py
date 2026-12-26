@@ -1,3 +1,4 @@
+from django.utils import timezone
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 
@@ -500,3 +501,37 @@ class AuditLog(models.Model):
     entity = models.CharField(max_length=40)
     entity_id = models.PositiveBigIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class NotificationQuerySet(models.QuerySet):
+    def for_user(self, user):
+        # Recheck access on every read, including the badge and direct POSTs.
+        return self.filter(
+            recipient__subject__user=user, recipient__subject__status="active",
+            recipient__status="active", recipient__archive__status="active",
+            recipient__archive_id=models.F("request__archive_id"),
+        ).filter(
+            models.Q(kind="submitted", recipient__role__in=["senior", "junior"]) |
+            models.Q(kind__in=["approved", "rejected"], request__author_id=models.F("recipient__subject_id"))
+        ).exclude(request__status="withdrawn")
+
+
+class Notification(models.Model):
+    class Kind(models.TextChoices):
+        SUBMITTED = "submitted", "Новый запрос"
+        APPROVED = "approved", "Запрос одобрен"
+        REJECTED = "rejected", "Запрос отклонён"
+
+    recipient = models.ForeignKey(Membership, on_delete=models.CASCADE, related_name="notifications")
+    request = models.ForeignKey(ApprovalRequest, on_delete=models.CASCADE, related_name="notifications")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    created_at = models.DateTimeField(default=timezone.now)
+    read_at = models.DateTimeField(null=True, blank=True)
+    objects = NotificationQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["recipient", "request", "kind"], name="one_notification_per_event"),
+        ]
+        indexes = [models.Index(fields=["recipient", "read_at"], name="notification_unread")]

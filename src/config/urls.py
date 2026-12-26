@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth
 from django.urls import path
 
-from pages import editor, views, collaboration as team
+from pages import editor, notifications, views, collaboration as team
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -11,6 +11,10 @@ urlpatterns = [
     path("login/", auth.LoginView.as_view(template_name="pages/auth.html",
                                           redirect_authenticated_user=True), name="login"),
     path("logout/", auth.LogoutView.as_view(), name="logout"),
+    path("notifications/", notifications.inbox, name="notifications"),
+    path("notifications/count/", notifications.count, name="notification_count"),
+    path("notifications/all/read/", notifications.read_all, name="notifications_read_all"),
+    path("notifications/<int:pk>/open/", notifications.open_item, name="notification_open"),
     path("profile/", views.profile, name="profile"),
     path("profile/avatar/", views.avatar, name="avatar"),
     path("archive/", views.archive, name="archive"),

@@ -1,0 +1,13 @@
+{% extends 'pages/base.html' %}
+{% block content %}
+<div class="doc inbox">
+  {% include 'pages/notification_panel.html' %}
+  {% if items.has_other_pages %}
+    <div class="tools">
+      {% if items.has_previous %}<a href="?page={{ items.previous_page_number }}">← Назад</a>{% endif %}
+      <small>{{ items.number }} / {{ items.paginator.num_pages }}</small>
+      {% if items.has_next %}<a href="?page={{ items.next_page_number }}">Далее →</a>{% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

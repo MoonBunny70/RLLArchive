@@ -14,7 +14,7 @@
     <div class="line"><a href="{% url 'propose_edit' me.archive_id 'edit' draft.pk %}">Предложить правку · {{ draft.title }} →</a></div>
   {% endfor %}
   {% for row in rows %}
-    <section class="block">
+    <section class="block" id="request-{{ row.pk }}">
       <small class="red">№ {{ row.pk }} · {{ row.get_status_display }} · {{ row.created_at|date:"d.m.Y H:i" }}</small>
       <h3>{{ row.get_action_display }}</h3>
       <p>{{ row.author.first_name }} · {{ row.author.personal_number }}{% if row.target %} · {{ row.target.title }}{% endif %}</p>

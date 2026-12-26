@@ -1,0 +1,27 @@
+<div class="inbox-head">
+  <h2>Уведомления</h2>
+  {% if unread %}
+    <form method="post" class="read-all" action="{% url 'notifications_read_all' %}">{% csrf_token %}
+      <button type="submit">Отметить все прочитанными</button>
+    </form>
+  {% endif %}
+</div>
+{% for item in items %}
+  <form method="post" action="{% url 'notification_open' item.pk %}" class="inbox-row{% if not item.read_at %} unread{% endif %}">
+    {% csrf_token %}
+    <button type="submit">
+      <small>{{ item.recipient.archive.title }} · {{ item.created_at|date:"d.m.Y H:i" }}</small>
+      <strong>{% if not item.read_at %}<span class="new-dot" aria-label="Непрочитанное">●</span> {% endif %}{{ item.get_kind_display }} · № {{ item.request_id }}</strong>
+      <span>{{ item.request.get_action_display }}</span>
+      {% if item.kind == 'submitted' %}
+        <span>{{ item.request.author.first_name }} · {{ item.request.author.personal_number }}{% if item.request.status != 'pending' %} · {{ item.request.get_status_display }}{% endif %}</span>
+      {% else %}
+        <span>{{ item.request.reviewer.first_name }} · {{ item.request.reviewer.personal_number }}</span>
+        {% if item.request.comment %}<span class="decision-comment">{{ item.request.comment|truncatechars:120 }}</span>{% endif %}
+      {% endif %}
+    </button>
+  </form>
+{% empty %}
+  <div class="inbox-empty">Уведомлений пока нет.</div>
+{% endfor %}
+{% if preview %}<a class="inbox-all" href="{% url 'notifications' %}">Все уведомления →</a>{% endif %}

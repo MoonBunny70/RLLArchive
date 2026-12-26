@@ -1,4 +1,4 @@
-{% load static %}
+{% load static inbox %}
 <!doctype html>
 <html lang="ru">
 <head>
@@ -8,6 +8,8 @@
   <link rel="stylesheet" href="{% static 'pages/archive.css' %}">
   <link rel="icon" href="{% static 'pages/RLL-LOGO-1.png' %}">
   <script defer src="{% static 'pages/menu.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'pages/notifications.css' %}">
+  <script defer src="{% static 'pages/notifications.js' %}"></script>
 </head>
 <body id="rll">
 <div class="scene">
@@ -16,7 +18,22 @@
       <button class="burger" aria-label="Открыть меню" aria-controls="menu" aria-expanded="false"><i></i><i></i><i></i></button>
       <a class="brand" href="{% url 'home' %}">RLL <span>/</span> ARCHIVE</a>
     </div>
-    <div class="mono"><span class="mark"></span>{% if user.is_authenticated %}<a href="{% url 'profile' %}">{{ user.subject.personal_number|default:"Профиль" }}</a>{% else %}Гость{% endif %}</div>
+    <div class="row account">
+      {% if user.is_authenticated %}
+        {% unread_count user as total %}
+        <div class="bell-zone">
+          <a id="bell" href="{% url 'notifications' %}" data-count="{% url 'notification_count' %}"
+             aria-label="Уведомления, непрочитанных {{ total }}" aria-expanded="false" aria-controls="bell-panel">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9a6 6 0 0 1 12 0c0 5 2.5 6.5 2.5 8H3.5C3.5 15.5 6 14 6 9Z M10 20a2.3 2.3 0 0 0 4 0M12 2V1"/>
+            </svg>
+            <span id="bell-count" aria-live="polite" {% if not total %}hidden{% endif %}>{% if total > 99 %}99+{% else %}{{ total }}{% endif %}</span>
+          </a>
+          <section id="bell-panel" aria-label="Последние уведомления" hidden></section>
+        </div>
+      {% endif %}
+      <div class="mono"><span class="mark"></span>{% if user.is_authenticated %}<a href="{% url 'profile' %}">{{ user.subject.personal_number|default:"Профиль" }}</a>{% else %}Гость{% endif %}</div>
+    </div>
   </header>
   <main>
     <div class="strip row mono"><span><strong>RLL</strong>　/　{{ title|default:"Вход" }}</span><div class="bars"></div></div>
@@ -33,6 +50,7 @@
   {% if user.is_authenticated %}
     <a href="{% url 'profile' %}">Профиль субъекта</a>
     <a href="{% url 'archive' %}">Архив объектов</a>
+    <a href="{% url 'notifications' %}">Уведомления</a>
     <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Выйти</button></form>
   {% else %}
     <a href="{% url 'register' %}">Регистрация</a>

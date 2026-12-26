@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from accounts.models import Subject
 from archive.models import (Action, ApprovalAttachment, ApprovalRequest, Artifact, AuditLog,
-                            Invitation, Media, Membership, Object, StandingPermission)
+                            Invitation, Media, Membership, Notification, Object, StandingPermission)
 
 STANDING = (Action.DRAFT, Action.GUEST)
 
@@ -108,6 +108,28 @@ def accept(item, person):
     audit(person, item.archive, "Принято приглашение", item, person)
 
 
+def notify(req):
+    recipients = Membership.objects.filter(
+        archive_id=req.archive_id, status="active", subject__status="active",
+        subject__user__is_active=True,
+    )
+    if req.status == ApprovalRequest.State.PENDING:
+        kind = Notification.Kind.SUBMITTED
+        recipients = recipients.filter(role__in=["junior", "senior"]).exclude(subject_id=req.author_id)
+    else:
+        # A completed review no longer needs attention from the other holders.
+        req.notifications.filter(kind="submitted", read_at=None).update(read_at=timezone.now())
+        if req.status not in (ApprovalRequest.State.APPROVED, ApprovalRequest.State.REJECTED):
+            return
+        kind = req.status
+        recipients = recipients.filter(subject_id=req.author_id)
+    Notification.objects.bulk_create([
+        Notification(recipient_id=pk, request=req, kind=kind)
+        for pk in recipients.values_list("pk", flat=True)
+    ], ignore_conflicts=True)
+
+
+@transaction.atomic
 def new_request(member, action, data, target=None, uploads=(), existing=()):
     req = ApprovalRequest.objects.create(
         author=member.subject, archive=member.archive, action=action, proposal=data, target=target,
@@ -117,6 +139,7 @@ def new_request(member, action, data, target=None, uploads=(), existing=()):
     for position, media in enumerate(existing, start=len(uploads)):
         ApprovalAttachment.objects.create(request=req, position=position, kind=media.media_type, media=media)
     audit(member.subject, member.archive, "Запрос · " + req.get_action_display(), req, member.subject)
+    notify(req)
     return req
 
 
