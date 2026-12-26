@@ -121,3 +121,10 @@
 #rll .doc .cards .file .line{padding-bottom:2px}
 #rll .doc .cards .file .folder{width:100%}
 #rll .note img{max-width:100%}
+
+#rll .visual-choice {border-top:1px solid var(--line);padding:14px 0;overflow-wrap:anywhere}
+#rll .visual-choice img {width:86px;height:68px;object-fit:cover;float:right;margin:0 0 8px 12px}
+#rll .visual-choice .explanation {clear:both}
+@supports selector(:has(*)) {
+  #rll .visual-choice:not(:has(input:checked)) .explanation {display:none}
+}

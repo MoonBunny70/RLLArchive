@@ -131,12 +131,16 @@ def profile_delete(request):
 @protected
 def archive_edit(request, pk=None):
     archive = access(request, pk, senior=True) if pk is not None else None
-    form = ArchiveForm(payload(request), instance=archive)
+    form = ArchiveForm(payload(request), instance=archive or Archive(created_by=request.person))
     if form.is_valid():
         if archive:
             form.save()
         else:
-            create_archive(created_by=request.person, **form.cleaned_data)
+            try:
+                create_archive(created_by=request.person, **form.cleaned_data)
+            except ValidationError as exc:
+                form.add_error(None, exc)
+                return editor(request, "Новый архив", form, reverse("archive"))
         messages.success(request, "Архив сохранён.")
         return redirect("archive")
     return editor(request, "Изменить архив" if archive else "Новый архив", form, reverse("archive"))

@@ -1,7 +1,7 @@
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
@@ -74,21 +74,25 @@ def profile(request):
 @never_cache
 @login_required
 def archive(request):
-    groups = {m.archive_id: m for m in memberships(request.user)}
+    groups = {m.archive_id: m for m in memberships(request.user).order_by("archive__title", "archive_id")}
+    owned = Archive.objects.filter(created_by__user=request.user, status=Archive.Status.ACTIVE).count()
     for m in groups.values():
         m.entries = []
         m.may_create = wf.allowed(m, "draft")
         m.can_manage = wf.manages(m)
         m.queue = m.archive.approvalrequest_set.filter(status="pending")
         m.pending = m.queue.count() if m.can_write else m.queue.filter(author=m.subject).count()
+    covers = Media.objects.filter(object_id=OuterRef("pk"), media_type=Media.MediaType.IMAGE)
     records = Object.objects.filter(archive_id__in=groups).filter(
         Q(status="registered") | Q(status="draft", author__user=request.user) | Q(status="draft", archive_id__in=[m.archive_id for m in groups.values() if m.can_write])
-    ).order_by("status", "-updated_at").prefetch_related("media_files")
+    ).annotate(cover_id=Subquery(covers.values("pk")[:1])).order_by("status", "-updated_at")
     for obj in records:
-        obj.cover = next((f for f in obj.media_files.all() if f.media_type == "image"), None)
+        stamp = obj.registered_at or obj.fixation_date
+        obj.edited = (obj.updated_at - stamp).total_seconds() >= 1
         groups[obj.archive_id].entries.append(obj)
     return render(request, "pages/archive.html", {
         "title": "Архив объектов", "memberships": groups.values(),
+        "owned_count": owned, "archive_limit": Archive.LIMIT,
     })
 
 

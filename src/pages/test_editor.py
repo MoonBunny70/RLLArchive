@@ -67,6 +67,63 @@ class WebEditorTests(TestCase):
             self.send("profile_edit", **values, remove_avatar="on")
         self.assertEqual(self.client.get("/profile/avatar/").status_code, 404)
 
+    def test_archive_quota_and_length(self):
+        other = create_archive(title="Приглашение", description="", created_by=self.friend)
+        Membership.objects.create(archive=other, subject=self.author)
+        url = reverse("archive_new")
+        response = self.client.post(url, {"title": "Длинное", "description": "я" * 351})
+        self.assertIn("description", response.context["form"].errors)
+        for n in range(9):
+            self.send("archive_new", title=f"Фонд {n}", description="я" * 350)
+        page = self.client.get(reverse("archive"))
+        self.assertContains(page, 'class="collection"', count=11)
+        self.assertNotContains(page, f'href="{url}"')
+        self.assertContains(self.client.post(url, {"title": "Ещё"}), "не более 10")
+        self.send("archive_edit", self.archive.pk, title="Переименован")
+        self.send("archive_delete", self.archive.pk)
+        self.send("archive_new", title="Замена")
+        self.assertEqual(self.author.created_archives.filter(status="active").count(), 10)
+
+    def test_folder_excerpt_and_permissions(self):
+        obj = self.draft()
+        obj.description = "я" * 100 + "остаток"
+        obj.save()
+        page = self.client.get(reverse("archive"))
+        self.assertContains(page, "я" * 100 + "...")
+        self.assertNotContains(page, "остаток")
+        self.assertLess(page.content.index(b'class="add-case"'), page.content.index(b'class="case-folder'))
+        self.assertContains(page, reverse("archive_delete", args=[self.archive.pk]))
+        Membership.objects.create(archive=self.archive, subject=self.friend)
+        self.client.force_login(self.friend.user)
+        page = self.client.get(reverse("archive"))
+        self.assertNotContains(page, reverse("archive_delete", args=[self.archive.pk]))
+        self.assertContains(page, reverse("propose", args=[self.archive.pk, "draft"]))
+
+    def test_individual_visual_notes(self):
+        obj = self.draft()
+        obj.participants.add(self.friend)
+        Transcript.objects.create(archive=self.archive, name="Диалог", content="Текст").related_objects.add(obj)
+        media = Media.objects.create(object=obj, media_type="image", file=photo())
+        image = Artifact.objects.create(object=obj, media=media, artifact_type="image", description="Фото")
+        item = Artifact.objects.create(object=obj, artifact_type="item", description="Компас")
+        path = reverse("part_new", args=[obj.pk, "visual"])
+        self.assertContains(self.client.get(path), f'name="note_{image.pk}"')
+        data = {"media": [media.pk], "artifacts": [item.pk], f"note_{image.pk}": "Свет на воде"}
+        self.assertContains(self.client.post(path, data), "Заполните пояснение")
+        data[f"note_{item.pk}"] = "Стрелка неподвижна"
+        self.send("part_new", obj.pk, "visual", **data)
+        self.send("workspace", obj.pk)
+        page = self.client.get(reverse("detail", args=[obj.pk]))
+        self.assertContains(page, "Свет на воде")
+        self.assertContains(page, "Стрелка неподвижна")
+        self.assertContains(page, reverse("media", args=[media.pk]), count=1)
+        self.send("part_edit", obj.pk, "visual", obj.visualization.pk,
+                  text="Общий текст", artifacts=[item.pk], **{f"note_{item.pk}": "Новая запись"})
+        page = self.client.get(reverse("detail", args=[obj.pk]))
+        self.assertContains(page, "Новая запись")
+        self.assertNotContains(page, "Свет на воде")
+        self.assertContains(page, "Медиаматериалы")
+
     def test_identity_sheet(self):
         self.author.phone = "1234567890"
         self.author.save()

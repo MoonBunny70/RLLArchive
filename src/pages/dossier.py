@@ -1,7 +1,7 @@
 from pathlib import Path
 from random import Random
 
-from django.db.models import Q, Value
+from django.db.models import Value
 from django.db.models.functions import Length, Replace, Substr
 from django.http import Http404
 
@@ -43,17 +43,20 @@ def dossier_page(obj, links, number):
         return context
 
     visual = getattr(obj, "visualization", None)
-    selected = set()
+    items = list(visual.selected_artifacts()) if visual else []
     if visual:
-        selected = set(visual.media.filter(object=obj, artifacts__object=obj).values_list("pk", flat=True))
-        items = obj.artifacts.filter(Q(depictions=visual, media=None) | Q(media_id__in=selected)).distinct()
         context["numbers"] = [
-            *items.values_list("personal_number", flat=True),
+            *(item.personal_number for item in items),
             *links.filter(depictions=visual).values_list("personal_number", flat=True),
         ]
-    visuals, extras = [], []
-    for media in obj.media_files.all():
+    selected = {item.media_id for item in items if item.media_id}
+    extras = []
+    for item in items:
+        if item.media_id:
+            item.media.caption = Path(item.media.file.name).name
+    for media in obj.media_files.exclude(pk__in=selected):
         media.caption = Path(media.file.name).name
-        (visuals if media.pk in selected else extras).append(media)
-    context.update(links=links, visuals=visuals, extras=extras, photo_name=Path(obj.photo.name or "").name)
+        extras.append(media)
+    context.update(visual_items=[item for item in items if item.visual_note or item.media_id],
+                   extras=extras, photo_name=Path(obj.photo.name or "").name)
     return context

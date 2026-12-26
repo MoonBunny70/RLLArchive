@@ -49,8 +49,12 @@ def register_object(object_id):
         raise ValueError("Нужны минимум два участника события.")
     if not obj.transcripts.filter(archive=obj.archive).exists():
         raise ValueError("Добавьте стенограмму из этого архива.")
-    if not hasattr(obj, "visualization") or not obj.visualization.text.strip():
+    if not hasattr(obj, "visualization"):
         raise ValueError("Добавьте визуализацию.")
+    if not obj.visualization.text.strip():
+        notes = list(obj.visualization.selected_artifacts().values_list("visual_note", flat=True))
+        if not notes or not all(note.strip() for note in notes):
+            raise ValueError("Заполните общий текст или пояснения ко всем выбранным артефактам.")
     for media in obj.visualization.media.all():
         if media.object_id != obj.pk or not media.artifacts.filter(object=obj).exists():
             raise ValueError("Для каждого медиа визуализации нужен артефакт этого объекта.")

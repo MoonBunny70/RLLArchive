@@ -54,6 +54,8 @@ class ArchiveForm(forms.ModelForm):
     class Meta:
         model = Archive
         fields = ("title", "description")
+        help_texts = {"description": "До 350 символов."}
+        widgets = {"description": forms.Textarea(attrs={"rows": 4})}
 
 
 class GuestForm(forms.ModelForm):
@@ -143,6 +145,8 @@ class TranscriptForm(forms.ModelForm):
 
 
 class VisualizationForm(forms.ModelForm):
+    is_visualization = True
+
     class Meta:
         model = Visualization
         fields = ("text", "artifacts", "references", "media")
@@ -156,11 +160,49 @@ class VisualizationForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         obj = self.instance.object
+        self.fields["text"].required = False
+        self.fields["text"].label = "Общий текст визуализации"
+        self.fields["text"].help_text = "Можно оставить пустым, если описан каждый выбранный артефакт."
         self.fields["artifacts"].queryset = obj.artifacts.filter(media=None)
         self.fields["references"].queryset = obj.related_objects.filter(archive=obj.archive, status="registered")
         self.fields["references"].help_text = "Сначала укажите связанные объекты в основной форме досье."
         self.fields["media"].queryset = obj.media_files.filter(artifacts__object=obj)
-        self.fields["media"].help_text = "Сначала добавьте медиа и соответствующий артефакт."
+        self.note_items = {}
+        for item in obj.artifacts.filter(Q(media=None) | Q(media__object=obj)).select_related("media"):
+            key = f"note_{item.pk}"
+            self.fields[key] = forms.CharField(
+                label=f"Пояснение к {item.personal_number}", required=False,
+                initial=item.visual_note, widget=forms.Textarea(attrs={"rows": 3}),
+            )
+            self.note_items[key] = item
+
+    def choices_with_notes(self):
+        choices = {field: {str(option.data["value"]): option for option in self[field]}
+                   for field in ("media", "artifacts")}
+        for key, item in self.note_items.items():
+            field = "media" if item.media_id else "artifacts"
+            yield choices[field][str(item.media_id or item.pk)], item, self[key]
+
+    def clean(self):
+        data = super().clean()
+        artifacts = {a.pk for a in data.get("artifacts", [])}
+        media = {m.pk for m in data.get("media", [])}
+        self.selected = {key: item for key, item in self.note_items.items()
+                         if item.pk in artifacts or item.media_id in media}
+        if not data.get("text"):
+            if not self.selected:
+                self.add_error("text", "Введите текст или выберите и опишите артефакт.")
+            for key in self.selected:
+                if not data.get(key):
+                    self.add_error(key, "Заполните пояснение или добавьте общий текст.")
+        return data
+
+    def _save_m2m(self):
+        super()._save_m2m()
+        for key, item in self.selected.items():
+            if key in self.data and item.visual_note != self.cleaned_data[key]:
+                item.visual_note = self.cleaned_data[key]
+                item.save(update_fields=["visual_note"])
 
 
 class ArtifactForm(forms.ModelForm):

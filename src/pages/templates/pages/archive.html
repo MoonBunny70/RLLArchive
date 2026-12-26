@@ -1,52 +1,74 @@
-{% extends 'pages/base.html' %}
-{% block sheet %}04{% endblock %}
-{% block stamp %}Реестр{% endblock %}
+{% extends 'pages/paper.html' %}
+{% load static %}
+{% block paper_styles %}<link rel="stylesheet" href="{% static 'pages/registry.css' %}">{% endblock %}
 {% block content %}
-<div class="doc">
+<div class="registry-page">
+  <div class="file-tools"><h1>Архив объектов</h1><span>Свои архивы · {{ owned_count }} / {{ archive_limit }}</span></div>
   {% if user.subject.status == 'active' %}
-    <div class="tools"><a class="action" href="{% url 'archive_new' %}">＋ Создать архив</a></div>
+    {% if owned_count < archive_limit %}
+      <a class="create-archive" href="{% url 'archive_new' %}"><b>＋</b> Создать архив</a>
+    {% else %}
+      <div class="create-archive">Лимит своих архивов достигнут. Чтобы создать новый, закройте один из своих архивов.</div>
+    {% endif %}
   {% endif %}
   {% for m in memberships %}
-    <section>
-      <small class="red">Фонд {{ m.archive_id|stringformat:"02d" }}　/　{{ m.get_role_display }}</small>
-      <h2>{{ m.archive.title }}</h2>
-      {% if m.archive.description %}<p>{{ m.archive.description }}</p>{% endif %}
-      <div class="tools">
-        {% if m.may_create %}<a class="action go" href="{% url 'object_new' m.archive_id %}">＋ Новый объект</a>
-        {% else %}<a class="action go" href="{% url 'propose' m.archive_id 'draft' %}">Предложить черновик</a>{% endif %}
-        <a class="action" href="{% url 'requests' m.archive_id %}">Запросы{% if m.pending %} · {{ m.pending }}{% endif %}</a>
-        {% if m.role == 'senior' %}
-          <a class="action" href="{% url 'invitations' m.archive_id %}">Пригласить</a>
-        {% endif %}
+    <article class="collection" id="archive-{{ m.archive_id }}">
+      <details class="management">
+        <summary aria-label="Настройки архива {{ m.archive.title }}" title="Настройки архива">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 2h4l.7 2.5 2 .9 2.4-1.2 2.7 3-1.3 2.3.6 1.6L23 12v3l-2.6.5-1 1.7.7 2.5-3 2-2-1.6-2 .4L12 23H9l-.6-2.8-1.7-.9-2.5.8-2.1-3 1.4-2-.5-2L1 12V9l2.8-.5.9-1.7-.8-2.4 3-2 2 1.5Z" transform="translate(1 1) scale(.91)"/>
+            <circle cx="12" cy="12" r="3.6"/>
+          </svg>
+          {% if m.pending %}<span>{{ m.pending }}</span>{% endif %}
+        </summary>
+        <div class="control-links">
+          {% if m.role == 'senior' %}<a href="{% url 'archive_edit' m.archive_id %}">Редактировать</a>{% endif %}
+          <a href="{% url 'requests' m.archive_id %}">Запросы{% if m.pending %} · {{ m.pending }}{% endif %}</a>
+          {% if m.role == 'senior' %}
+            <a href="{% url 'invitations' m.archive_id %}">Пригласить</a>
+            <a href="{% url 'members' m.archive_id %}">Участники и права</a>
+          {% endif %}
+          {% if m.can_manage %}<a href="{% url 'permissions' m.archive_id %}">Разрешения</a>{% endif %}
+          {% if m.role == 'senior' %}<a class="close-archive" href="{% url 'archive_delete' m.archive_id %}">Удалить архив</a>{% endif %}
+        </div>
+      </details>
+      <div class="collection-head">
+        <div class="mono">Фонд {{ m.archive_id|stringformat:"02d" }}　/　{{ m.get_role_display }}</div>
+        <h2>{{ m.archive.title }}</h2>
       </div>
-      {% if m.can_manage or m.role == 'senior' %}
-      <details class="settings"><summary>Управление архивом</summary><div class="tools">
-        {% if m.can_manage %}<a class="action" href="{% url 'permissions' m.archive_id %}">Разрешения</a>{% endif %}
-        {% if m.role == 'senior' %}
-          <a class="action" href="{% url 'members' m.archive_id %}">Участники и права</a>
-          <a class="action" href="{% url 'archive_edit' m.archive_id %}">Изменить архив</a>
-          <a class="danger" href="{% url 'archive_delete' m.archive_id %}">Удалить архив</a>
-        {% endif %}
-      </div></details>
-      {% endif %}
-      <div class="cards">
+      <div class="archive-note">{{ m.archive.description|default:"Описание архива пока не добавлено."|linebreaksbr }}</div>
+      <div class="case-grid">
+        <a class="add-case" href="{% if m.may_create %}{% url 'object_new' m.archive_id %}{% else %}{% url 'propose' m.archive_id 'draft' %}{% endif %}">
+          <img src="{% static 'pages/RLL-LOGO-1.png' %}" alt="">
+          <b aria-hidden="true">＋</b><strong>Добавить</strong>
+          <span>{% if m.may_create %}Новый объект{% else %}Предложить черновик{% endif %}</span>
+        </a>
         {% for obj in m.entries %}
-          <a class="file risk-{{ obj.danger }}" href="{% if obj.status == 'draft' %}{% url 'workspace' obj.pk %}{% else %}{% url 'detail' obj.pk %}{% endif %}">
-            <div class="row"><small class="red">{{ obj.personal_number|default:"Черновик" }}</small><small>{{ obj.event_date|default:obj.fixation_date|date:"d.m.Y" }}</small></div>
-            {% if obj.photo %}<img loading="lazy" class="art" src="{% url 'cover' obj.pk %}" alt="">
-            {% elif obj.cover %}<img loading="lazy" class="art" src="{% url 'media' obj.cover.pk %}" alt="">
-            {% else %}<div class="folder"><span>{{ obj.personal_number|default:"Черновик" }}</span></div>{% endif %}
-            <h3>{{ obj.title }}</h3>
-            <span>{{ obj.description|truncatechars:84 }}</span>
-            <div class="risktext">Класс · {{ obj.get_danger_display }}</div>
-            <div class="state">{% if obj.status == 'draft' %}✏️ Черновик{% elif obj.status == 'registered' %}✅ Зарегистрирован{% else %}📦 Архивный{% endif %}</div>
-            <div class="line mono">{% if obj.status == 'draft' %}Продолжить　→{% else %}Открыть досье　↗{% endif %}</div>
+          <a class="case-folder risk-{{ obj.danger }}" href="{% if obj.status == 'draft' %}{% url 'workspace' obj.pk %}{% else %}{% url 'detail' obj.pk %}{% endif %}">
+            <div class="folder-tab">{{ obj.personal_number|default:"Б/Н" }}</div>
+            <div class="event-date" title="Дата события">{{ obj.event_date|date:"d.m.Y"|default:"Без даты" }}</div>
+            <div class="folder-face">
+              <div class="case-photo">
+                {% if obj.photo %}<img loading="lazy" src="{% url 'cover' obj.pk %}" alt="">
+                {% elif obj.cover_id %}<img loading="lazy" src="{% url 'media' obj.cover_id %}" alt="">
+                {% else %}<img class="missing" loading="lazy" src="{% static 'pages/RLL-LOGO-1.png' %}" alt="Фото отсутствует">{% endif %}
+                {% include 'pages/clip.html' with clip_id=obj.pk %}
+              </div>
+              <h3>{{ obj.title }}</h3>
+              <div class="abstract">{{ obj.description|slice:":100" }}{% if obj.description|length > 100 %}...{% endif %}</div>
+              <div class="classification">Класс объекта <strong class="brush {{ obj.danger }}">{{ obj.get_danger_display }}</strong></div>
+              <div class="case-state">
+                {% if obj.status == 'draft' %}✏️ Черновик{% else %}✅ Зарегистрирован{% endif %}
+                <div>{% if obj.registered_at %}Регистрация · {{ obj.registered_at|date:"d.m.Y" }}{% else %}Создание · {{ obj.fixation_date|date:"d.m.Y" }}{% endif %}</div>
+                {% if obj.edited %}<div>Изменён · {{ obj.updated_at|date:"d.m.Y H:i" }}</div>{% endif %}
+              </div>
+            </div>
           </a>
-        {% empty %}
-          <p class="empty">В этом архиве пока нет объектов. {% if m.can_write %}Добавьте первое воспоминание кнопкой «Новый объект».{% endif %}</p>
+        {% empty %}<div class="empty-case">В этом архиве пока нет объектов.</div>
         {% endfor %}
       </div>
-    </section>
-  {% empty %}<p>Нет доступных архивов.</p>{% endfor %}
+      <div class="motto">Remember. Laugh. Love</div>
+    </article>
+  {% empty %}<div class="no-archives">Нет доступных архивов.</div>{% endfor %}
 </div>
 {% endblock %}

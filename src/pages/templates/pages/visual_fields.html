@@ -1,0 +1,22 @@
+{{ form.non_field_errors }}
+<div class="field">{{ form.text.label_tag }} {{ form.text }} {{ form.text.errors }}
+  <div class="hint">{{ form.text.help_text }}</div>
+</div>
+<div class="field">
+  <h3>Артефакты и медиа</h3>
+  <div class="hint">Отметьте нужные материалы. Пояснение появится рядом с каждым из них в досье.</div>
+  {{ form.artifacts.errors }} {{ form.media.errors }}
+  {% for option, item, note in form.choices_with_notes %}
+    <div class="visual-choice">
+      <label>{% if item.media.media_type == 'image' %}<img loading="lazy" src="{% url 'media' item.media_id %}" alt="">{% endif %}
+        {{ option.tag }} {{ item.personal_number }} · {{ item.get_artifact_type_display }}
+      </label>
+      <div class="hint">{{ item.description|truncatechars:130 }}</div>
+      <div class="explanation">{{ note.label_tag }} {{ note }} {{ note.errors }}</div>
+    </div>
+  {% empty %}<div class="hint">Сначала добавьте артефакты. Для медиа создайте связанный с файлом артефакт.</div>{% endfor %}
+</div>
+<div class="field">
+  {{ form.references.label_tag }} {{ form.references }} {{ form.references.errors }}
+  <div class="hint">{{ form.references.help_text }}</div>
+</div>

@@ -26,6 +26,8 @@ class ArchiveCounter(models.Model):
 
 
 class Archive(models.Model):
+    LIMIT = 10
+
     class Status(models.TextChoices):
         ACTIVE = "active", "Активный"
         ARCHIVED = "archived", "Архивный"
@@ -35,7 +37,7 @@ class Archive(models.Model):
         verbose_name="Название архива",
     )
     description = models.TextField(
-        blank=True,
+        max_length=350, blank=True,
         verbose_name="Описание",
     )
     created_by = models.ForeignKey(
@@ -59,6 +61,24 @@ class Archive(models.Model):
         verbose_name = "Архив"
         verbose_name_plural = "Архивы"
         ordering = ["title"]
+
+    def clean(self):
+        if not self.created_by_id or self.status != self.Status.ACTIVE:
+            return
+        owned = Archive.objects.filter(created_by_id=self.created_by_id, status=self.Status.ACTIVE)
+        if self.pk and owned.filter(pk=self.pk).exists():
+            return
+        if owned.count() >= self.LIMIT:
+            raise ValidationError(f"Можно создать не более {self.LIMIT} активных архивов. Закройте один из своих архивов.")
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        if self.status == self.Status.ACTIVE:
+            from accounts.models import Subject
+            Subject.objects.select_for_update().get(pk=self.created_by_id)
+            self.clean()
+            self._meta.get_field("description").run_validators(self.description)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.title
@@ -222,6 +242,8 @@ class Media(Attachment):
 
 
 class Artifact(Attachment):
+    visual_note = models.TextField("Пояснение к визуализации", blank=True)
+
     class ArtifactType(models.TextChoices):
         ITEM = "item", "Предмет"
         TOY = "toy", "Плюшевая игрушка"
@@ -311,6 +333,12 @@ class Visualization(models.Model):
     references = models.ManyToManyField(
         Object, blank=True, related_name="depictions", verbose_name="Объекты на визуализации",
     )
+
+    def selected_artifacts(self):
+        return self.object.artifacts.filter(
+            models.Q(media=None, depictions=self) |
+            models.Q(media__object=self.object, media__visualizations=self)
+        ).select_related("media").distinct()
 
     class Meta:
         verbose_name = 'Визуализация'

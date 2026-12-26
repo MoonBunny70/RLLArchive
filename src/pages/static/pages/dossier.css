@@ -82,7 +82,7 @@
 .sheet th {background:#4b37100e;width:24%}
 .sheet th:last-child {width:52%}
 .sheet tbody tr:hover {background:#bf85351a}
-.sheet .exhibits,#rll .sheet .preview.print-photo {float:right;width:36%;margin:4px 0 14px 26px}
+#rll .sheet .preview.print-photo {float:right;width:36%;margin:4px 0 14px 26px}
 .sheet figure {margin:0;min-width:0}
 .sheet figure+figure {margin-top:16px}
 .sheet .supplements {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:18px}
@@ -140,9 +140,16 @@
   .sheet::before {transform:translate(-4px,-4px)}
 }
 @media(max-width:540px) {
-  .sheet .exhibits,#rll .sheet .preview.print-photo {float:none;width:92%;margin:25px auto}
+  #rll .sheet .preview.print-photo {float:none;width:92%;margin:25px auto}
 }
 @media(prefers-reduced-motion:reduce) {
   #rll .sheet .preview,#rll .sheet .preview img,#rll .turns a {transition:none}
   #rll .sheet .preview:hover {transform:none}
 }
+
+.visual-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:20px;margin-top:18px}
+.visual-list:empty {display:none}
+.visual-entry {display:grid;align-content:start;gap:12px;border-top:1px solid #978f7d;padding-top:14px;min-width:0}
+.visual-entry strong {font:700 14px Consolas,monospace;color:#2d4362}
+.visual-entry.paired {grid-column:1/-1;grid-template-columns:minmax(0,1fr) 38%;gap:24px}
+@media(max-width:600px){.visual-entry.paired {grid-template-columns:100%;gap:12px}}

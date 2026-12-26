@@ -45,8 +45,17 @@
     {% if obj.visualization %}
     <section>
       <h2>Детализация визуальных данных{% if numbers %} ({{ numbers|join:", " }}){% endif %}</h2>
-      {% if visuals %}<div class="exhibits">{% for item in visuals %}{% include 'pages/exhibit.html' %}{% endfor %}</div>{% endif %}
-      {{ obj.visualization.text|linebreaksbr }}
+      {% if obj.visualization.text %}<div>{{ obj.visualization.text|linebreaksbr }}</div>{% endif %}
+      <div class="visual-list">
+        {% for artifact in visual_items %}
+          <div class="visual-entry{% if artifact.media and artifact.visual_note or artifact.media and visual_items|length == 1 %} paired{% endif %}">
+            <div><strong>{{ artifact.personal_number }}</strong>
+              <div>{{ artifact.visual_note|default:artifact.description|linebreaksbr }}</div>
+            </div>
+            {% if artifact.media %}{% include 'pages/exhibit.html' with item=artifact.media %}{% endif %}
+          </div>
+        {% endfor %}
+      </div>
     </section>
     {% endif %}
     {% if extras %}<section><h2>Медиаматериалы</h2><div class="supplements">{% for item in extras %}{% include 'pages/exhibit.html' %}{% endfor %}</div></section>{% endif %}

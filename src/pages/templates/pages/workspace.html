@@ -52,7 +52,9 @@
             <small>{{ row.name }}</small>{{ row.content|linebreaksbr }}
           {% else %}
             {{ row.text|linebreaksbr }}
-            {% for file in row.media.all %}{% if file.object_id == obj.pk %}<small>{{ file.personal_number }}</small>{% endif %}{% endfor %}
+            {% for item in row.selected_artifacts %}
+              <div><small>{{ item.personal_number }}</small> {{ item.visual_note|default:item.description|linebreaksbr }}</div>
+            {% endfor %}
           {% endif %}
           <div class="tools">
             <a href="{% url 'part_edit' obj.pk kind row.pk %}">{% if kind == 'media' %}Заменить файл{% else %}Изменить{% endif %}</a>

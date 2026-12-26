@@ -40,9 +40,16 @@ class ObjectForm(forms.ModelForm):
 
 
 class VisualizationForm(forms.ModelForm):
+    text = forms.CharField(label="Общий текст визуализации", widget=forms.Textarea, required=False)
+
     def clean(self):
         data = super().clean()
         obj = data.get("object", self.instance.object if self.instance.pk else None)
+        if not data.get("text"):
+            selected = list(data.get("artifacts", []))
+            selected.extend(Artifact.objects.filter(media__in=data.get("media", [])))
+            if not selected or not all(item.visual_note.strip() for item in selected):
+                self.add_error("text", "Добавьте общий текст или пояснения ко всем выбранным артефактам.")
         for artifact in data.get("artifacts", []):
             if artifact.object != obj or artifact.media_id:
                 raise forms.ValidationError("Выберите предметы этого объекта. Для файлов используйте раздел медиа.")

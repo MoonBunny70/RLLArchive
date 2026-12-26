@@ -72,7 +72,9 @@ def protect_links(sender, instance, **kwargs):
     elif sender is Transcript:
         protected = any(o.transcripts.count() <= 1 for o in instance.related_objects.exclude(status="draft"))
     elif sender is Artifact:
-        protected = instance.media_id and instance.media.visualizations.exists()
+        protected = (instance.media_id and instance.media.visualizations.exists()) or (
+            instance.object.status != "draft" and instance.depictions.filter(text="").exists()
+        )
     else:
         protected = instance.visualizations.exists()
     if protected:
