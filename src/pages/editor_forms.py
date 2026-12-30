@@ -20,7 +20,7 @@ class ProfileForm(forms.ModelForm):
                   "birth_date", "height", "weight", "email", "marital_status", "hometown",
                   "smoking_attitude", "alcohol_attitude", "hobbies")
         labels = {"height": "Рост, см", "weight": "Вес, кг", "profile_status": "Личный статус"}
-        help_texts = {"profile_status": "Этот текст видят участники архива, открывшие ваше досье."}
+        help_texts = {"profile_status": "Видимость полей задаётся в настройках приватности."}
         widgets = {
             "profile_status": forms.Textarea(attrs={"rows": 3, "maxlength": 200}),
             "birth_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
@@ -54,8 +54,11 @@ class ProfileForm(forms.ModelForm):
 class ArchiveForm(forms.ModelForm):
     class Meta:
         model = Archive
-        fields = ("title", "description")
-        help_texts = {"description": "До 350 символов."}
+        fields = ("title", "description", "discoverable")
+        help_texts = {"description": "До 350 символов.", "discoverable": (
+            "По умолчанию архив скрыт. Если включить поиск, зарегистрированные пользователи увидят "
+            "название, номер создателя и шесть последних зарегистрированных карточек с фото. "
+            "Они смогут подать заявку на роль наблюдателя. Досье и список участников останутся закрыты.")}
         widgets = {"description": forms.Textarea(attrs={"rows": 4})}
 
 
@@ -68,7 +71,8 @@ class GuestForm(forms.ModelForm):
 class PeopleField(forms.ModelMultipleChoiceField):
     def label_from_instance(self, obj):
         number = self.numbers.get(obj.pk, obj.personal_number)
-        return f"{number} · {obj.first_name} {obj.last_name}"
+        from .privacy import name
+        return f"{number} · {name(getattr(self, 'viewer', None), obj)}"
 
 
 class ObjectForm(forms.ModelForm):

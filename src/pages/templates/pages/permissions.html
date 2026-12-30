@@ -1,13 +1,14 @@
 {% extends 'pages/stationery.html' %}
+{% load profile_access %}
 {% block document %}
 <div class="doc">
-  <a class="mono" href="{% url 'requests' me.archive_id %}">← Журнал действий</a>
+  <a class="mono" href="{% url 'requests' me.archive_id %}" data-back>← Назад</a>
   <h2>Разрешения · {{ me.archive.title }}</h2>
   {% if me.role == 'senior' %}
     <h3>Управление разрешениями</h3>
     {% for member in juniors %}
       <form class="tools" method="post">{% csrf_token %}
-        {{ member.subject.first_name }} · {{ member.subject.personal_number }}
+        {{ member.subject|display_name:request }} · {{ member.subject.personal_number }}
         <input type="hidden" name="member" value="{{ member.pk }}"><input type="hidden" name="action" value="delegate">
         {% if member.can_manage_standing_permissions %}<button class="action" name="enable" value="0">Отозвать управление</button>
         {% else %}<button class="action" name="enable" value="1">Делегировать управление</button>{% endif %}
@@ -17,7 +18,7 @@
   <h3>Наблюдатели</h3>
   {% for member in observers %}
     <section class="block">
-      <strong>{{ member.subject.first_name }} {{ member.subject.last_name }} · {{ member.subject.personal_number }}</strong>
+      <strong>{{ member.subject|display_name:request }} · {{ member.subject.personal_number }}</strong>
       {% for action, enabled in member.options %}
         <form class="tools" method="post">{% csrf_token %}
           <input type="hidden" name="member" value="{{ member.pk }}"><input type="hidden" name="action" value="{{ action }}">

@@ -3,9 +3,11 @@
 {% block paper_styles %}<link rel="stylesheet" href="{% static 'pages/subject.css' %}">{% endblock %}
 {% block content %}
 <div class="file-tools">
-  {% if friendship %}<a href="{% url 'friends' %}">← Друзья</a>
-  {% elif object_id %}<a href="{% url 'detail' object_id %}">← Вернуться к досье</a>
-  {% else %}<a href="{% url 'archive' %}">← Открыть архив</a>
+  {% if archive_id %}<a href="{% url 'members' archive_id %}" data-back>← Назад</a>
+  {% elif directory %}<a href="{% url 'home' %}" data-back>← Назад</a>
+  {% elif friendship %}<a href="{% url 'friends' %}" data-back>← Назад</a>
+  {% elif object_id %}<a href="{% url 'detail' object_id %}" data-back>← Назад</a>
+  {% else %}<a href="{% url 'archive' %}" data-back>← Назад</a>
     {% if person %}<a href="{% url 'profile_edit' %}">Изменить профиль и фото</a>{% endif %}
   {% endif %}
 </div>
@@ -13,9 +15,9 @@
 {% if person %}
   <div class="identity">
     <div class="portrait-mount">
-      {% if person.avatar %}
+      {% if private.avatar %}
         <button class="preview" type="button">
-          <img src="{% if friendship %}{% url 'friend_avatar' friendship.pk %}{% elif object_id %}{% url 'person_avatar' object_id person.pk %}{% else %}{% url 'avatar' %}{% endif %}" alt="Фотография субъекта">
+          <img src="{% if archive_id %}{% url 'group_photo' archive_id person.pk %}{% elif directory %}{% url 'directory_photo' person.pk %}{% elif friendship %}{% url 'friend_avatar' friendship.pk %}{% elif object_id %}{% url 'person_avatar' object_id person.pk %}{% else %}{% url 'avatar' %}{% endif %}" alt="Фотография субъекта">
           <span>{{ person.archive_number|default:person.personal_number }}</span>
         </button>
       {% else %}
@@ -25,7 +27,7 @@
     </div>
     <div class="identity-heading">
       <div class="registry">
-        <div><span>Дата регистрации</span><time datetime="{{ person.registered_at|date:'Y-m-d' }}">{{ person.registered_at|date:"d.m.Y" }}</time>
+        <div><span>Дата регистрации</span>{% if allowed.registered_at %}<time datetime="{{ person.registered_at|date:'Y-m-d' }}">{{ person.registered_at|date:"d.m.Y" }}</time>{% else %}Засекречено{% endif %}
           {% include 'pages/signature.html' %}
         </div>
         <img src="{% static 'pages/RLL-LOGO-1.png' %}" alt="RLL">
@@ -34,16 +36,16 @@
       <h1>ДОСЬЕ ЛИЧНОСТИ</h1>
     </div>
   </div>
-  <div class="personal-note"><strong>Личный статус</strong><div>{{ person.profile_status|default:"Статус пока не задан"|linebreaksbr }}</div></div>
+  <div class="personal-note"><strong>Личный статус</strong><div>{{ private.profile_status|default:"Засекречено"|linebreaksbr }}</div></div>
   <dl class="facts">
-    <div class="full name"><dt>Фамилия, имя, отчество</dt><dd>{{ person.last_name }} {{ person.first_name }}{% if person.patronymic %} {{ person.patronymic }}{% endif %}</dd></div>
+    <div class="full name"><dt>Фамилия, имя, отчество</dt><dd>{{ private.last_name }} {{ private.first_name }} {{ private.patronymic }}{% if not private.first_name and not private.last_name and not private.patronymic %}Засекречено{% endif %}</dd></div>
     <div><dt>Личный номер</dt><dd>{{ person.archive_number|default:person.personal_number }}</dd></div>
-    <div><dt>Статус профиля</dt><dd><i class="state-{{ person.status }}"></i>{{ person.get_status_display }}</dd></div>
+    <div><dt>Статус профиля</dt><dd>{% if allowed.status %}<i class="state-{{ private.status }}"></i>{{ private.get_status_display }}{% else %}Засекречено{% endif %}</dd></div>
     <div><dt>Дата рождения</dt><dd>{{ private.birth_date|date:"d.m.Y"|default:"Засекречено" }}</dd></div>
-    <div><dt>Пол</dt><dd>{{ person.get_gender_display }}</dd></div>
+    <div><dt>Пол</dt><dd>{{ private.get_gender_display|default:"Засекречено" }}</dd></div>
     <div><dt>Возраст</dt><dd>{{ age|default_if_none:"Засекречено" }}</dd></div>
     <div><dt>Рост / вес</dt><dd>{% if private.height or private.weight %}{% if private.height %}{{ private.height|floatformat:"-1" }} см{% else %}Засекречено{% endif %} / {% if private.weight %}{{ private.weight|floatformat:"-1" }} кг{% else %}Засекречено{% endif %}{% else %}Засекречено{% endif %}</dd></div>
-    <div class="half"><dt>Телефон</dt><dd>Засекречено</dd></div>
+    <div class="half"><dt>Телефон</dt><dd>{{ private.phone|default:"Засекречено" }}</dd></div>
     <div class="half"><dt>Почта</dt><dd>{{ private.email|default:"Засекречено" }}</dd></div>
     <div class="half"><dt>Семейное положение</dt><dd>{{ private.get_marital_status_display|default:"Засекречено" }}</dd></div>
     <div class="half"><dt>Родной город</dt><dd>{{ private.hometown|default:"Засекречено" }}</dd></div>
@@ -51,7 +53,7 @@
     <div class="half"><dt>Отношение к алкоголю</dt><dd>{{ private.get_alcohol_attitude_display|default:"Засекречено" }}</dd></div>
     <div class="full"><dt>Хобби</dt><dd>{{ private.hobbies|default:"Засекречено"|linebreaksbr }}</dd></div>
   </dl>
-  {% if not object_id and not friendship %}
+  {% if not object_id and not friendship and not directory %}
     <div class="access-list">
       <h2>Допуск к архивам</h2>
       {% for m in memberships %}<div><a href="{% url 'archive' %}">{{ m.archive.title }}</a><span>{{ m.get_role_display }}</span></div>{% empty %}Нет доступных архивов.{% endfor %}
@@ -63,7 +65,7 @@
 {% endif %}
   <div class="motto">Remember. Laugh. Love</div>
 </article>
-{% if person and not object_id and not friendship %}
+{% if person and not object_id and not friendship and not directory %}
 <div class="file-tools account-tools"><span>Логин · {{ user.username }}</span><a href="{% url 'profile_delete' %}">Удалить профиль</a></div>
 {% endif %}
 {% endblock %}

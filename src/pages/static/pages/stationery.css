@@ -145,3 +145,15 @@
  #rll .roster>.gear[open],#rll .roster>form {grid-column:1/-1;max-width:none}
  #rll .tabs a {padding:10px 15px}
 }
+
+#rll .privacy-grid fieldset {border:0;border-bottom:1px solid var(--line);padding:13px 0;margin:0;display:flow-root}
+.privacy-grid legend {float:left;padding:9px 0;font-weight:600}
+.privacy-grid fieldset>div {display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:5px;width:57%;margin-left:auto}
+#rll .privacy-grid label {position:relative;cursor:pointer;text-align:center;margin:0}
+.privacy-grid label input {position:absolute;opacity:0}
+.privacy-grid label span {display:block;border:1px solid #b9b2a4;padding:9px 2px;font:bold 13px "Segoe UI",sans-serif}
+.privacy-grid input:checked+span {background:#284e42;color:white}
+.privacy-grid input[value=friends]:checked+span {background:#265378}
+.privacy-grid input[value=private]:checked+span {background:#90382c}
+.privacy-grid input:focus-visible+span {outline:2px solid #222;outline-offset:2px}
+@media(max-width:790px){.privacy-grid legend {float:none}.privacy-grid fieldset>div {width:100%}.privacy-grid label span {font-size:12px}}

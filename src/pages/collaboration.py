@@ -177,7 +177,8 @@ def requests_page(request, pk):
         qs = qs.filter(author=request.person)
     rows = qs.select_related("author", "reviewer", "target").prefetch_related("attachments").order_by("-pk")
     people_ids = {pid for r in rows for pid in r.proposal.get("participants", [])}
-    names = {p.pk: f"{p.first_name} ({p.personal_number})" for p in Subject.objects.filter(pk__in=people_ids)}
+    from .privacy import name
+    names = {p.pk: f"{name(request, p)} ({p.personal_number})" for p in Subject.objects.filter(pk__in=people_ids)}
     links = dict(Object.objects.filter(archive=me.archive, status="registered").values_list("pk", "personal_number"))
     for row in rows:
         row.participant_names = ", ".join(names.get(pid, "—") for pid in row.proposal.get("participants", []))

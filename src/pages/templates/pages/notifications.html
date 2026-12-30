@@ -1,6 +1,7 @@
 {% extends 'pages/stationery.html' %}
 {% block category %}Входящие сообщения{% endblock %}
 {% block document %}
+<a class="mono" data-back href="{% url 'home' %}">← Назад</a>
 <div class="doc inbox">
   {% include 'pages/notification_panel.html' %}
   {% if items.has_other_pages %}

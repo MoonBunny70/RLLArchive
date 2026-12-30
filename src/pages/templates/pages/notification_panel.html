@@ -1,3 +1,4 @@
+{% load profile_access %}
 <div class="inbox-head">
   <h2>Уведомления</h2>
   {% if unread %}
@@ -6,9 +7,16 @@
     </form>
   {% endif %}
 </div>
+{% for row in applications %}
+<form class="friend-request" method="post" action="{% url 'review' row.archive_id row.pk %}">{% csrf_token %}
+  <strong>Заявка в наблюдатели · {{ row.archive.title }}</strong>
+  <p><a href="{% url 'directory' row.subject_id %}">{{ row.subject.personal_number }} · {{ row.subject|display_name:request }}</a></p>
+  <button name="action" value="accept">Принять</button><button name="action" value="decline">Отклонить</button>
+</form>
+{% endfor %}
 {% for row in friendships %}
 <form class="friend-request" method="post" action="{% url 'friend_decide' row.pk %}">{% csrf_token %}
-  <strong>Заявка в друзья</strong><p>{{ row.sender.first_name }} {{ row.sender.last_name }} · {{ row.sender.personal_number }}</p>
+  <strong>Заявка в друзья</strong><p>{{ row.sender|display_name:request }} · {{ row.sender.personal_number }}</p>
   <button name="action" value="accept">Принять</button><button name="action" value="decline">Отклонить</button>
 </form>
 {% endfor %}
@@ -23,14 +31,14 @@
       <strong>{% if not item.read_at %}<span class="new-dot" aria-label="Непрочитанное">●</span> {% endif %}{{ item.get_kind_display }} · № {{ item.request_id }}</strong>
       <span>{{ item.request.get_action_display }}</span>
       {% if item.kind == 'submitted' %}
-        <span>{{ item.request.author.first_name }} · {{ item.request.author.personal_number }}{% if item.request.status != 'pending' %} · {{ item.request.get_status_display }}{% endif %}</span>
+        <span>{{ item.request.author|display_name:request }} · {{ item.request.author.personal_number }}{% if item.request.status != 'pending' %} · {{ item.request.get_status_display }}{% endif %}</span>
       {% else %}
-        <span>{{ item.request.reviewer.first_name }} · {{ item.request.reviewer.personal_number }}</span>
+        <span>{{ item.request.reviewer|display_name:request }} · {{ item.request.reviewer.personal_number }}</span>
         {% if item.request.comment %}<span class="decision-comment">{{ item.request.comment|truncatechars:120 }}</span>{% endif %}
       {% endif %}
     </button>
   </form>
 {% empty %}
-  {% if not invites and not friendships %}<div class="inbox-empty">Уведомлений пока нет.</div>{% endif %}
+  {% if not invites and not friendships and not applications %}<div class="inbox-empty">Уведомлений пока нет.</div>{% endif %}
 {% endfor %}
 {% if preview %}<a class="inbox-all" href="{% url 'notifications' %}">Все уведомления →</a>{% endif %}

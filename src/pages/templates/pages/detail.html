@@ -2,7 +2,7 @@
 {% load static %}
 {% block content %}
 <div class="file-tools">
-  <a href="{% url 'archive' %}">← Все объекты</a>
+  <a href="{% url 'archive' %}" data-back>← Назад</a>
   <span>Лист {{ page }} / {{ sheet_count }}</span>
   {% if editable %}<a href="{% url 'workspace' obj.pk %}">Редактировать досье</a>{% endif %}
 </div>

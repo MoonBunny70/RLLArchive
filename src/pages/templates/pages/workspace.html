@@ -1,8 +1,9 @@
 {% extends 'pages/stationery.html' %}
+{% load profile_access %}
 {% block category %}Редактор досье · {{ obj.get_status_display }}{% endblock %}
 {% block document %}
 <div class="doc workspace" data-workspace="{{ obj.pk }}" data-edit="{{ state.pk }}">
-  <a class="mono" href="{% url 'archive' %}">← Архив объектов</a>
+  <a class="mono" href="{% url 'archive' %}" data-back>← Назад</a>
   <h2>{{ obj.title }}</h2>
   <small class="red">{{ obj.archive.title }}　/　{{ obj.personal_number|default:"Черновик" }}</small>
   {% if obj.status == 'draft' %}<div class="note">Шаг 2 из 2. Завершите оформление досье, добавьте материалы и выберите класс опасности.</div>{% endif %}
@@ -19,7 +20,7 @@
   <p>{{ obj.description|linebreaksbr }}</p>
   {% if obj.event_date %}<div class="line"><small>Дата события</small>{{ obj.event_date|date:"d.m.Y" }}</div>{% endif %}
   <div class="line"><small>Участники события</small>
-    {% for p in obj.participants.all %}{{ p.first_name }} · {{ p.personal_number }}{% if not forloop.last %}, {% endif %}{% empty %}Пока не выбраны{% endfor %}
+    {% for p in obj.participants.all %}{{ p|display_name:request }} · {{ p.personal_number }}{% if not forloop.last %}, {% endif %}{% empty %}Пока не выбраны{% endfor %}
   </div>
   {% endif %}
   <div class="tools" id="main-fields">

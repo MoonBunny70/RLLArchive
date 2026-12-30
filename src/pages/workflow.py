@@ -124,6 +124,7 @@ def accept(item, person):
         Object.objects.filter(archive=item.archive, author=item.guest).update(author=person, updated_at=timezone.now())
         guest.status = "ended"
         guest.save(update_fields=["status"])
+    item.archive.accessapplication_set.filter(subject=person).delete()
     audit(person, item.archive, "Принято приглашение", item, person)
 
 

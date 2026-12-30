@@ -1,0 +1,5 @@
+<div class="pager" aria-label="{{ label }}">
+{% if page.has_previous %}<a aria-label="Назад" href="?{% if objects %}fund={{ fund.number }}&amp;q={{ q|urlencode }}&amp;risk={{ risk|urlencode }}&amp;state={{ state|urlencode }}&amp;sheet{% else %}fund{% endif %}={{ page.previous_page_number }}">←</a>{% endif %}
+<b>{{ label }} {{ page.number }} / {{ page.paginator.num_pages }}</b>
+{% if page.has_next %}<a aria-label="Далее" href="?{% if objects %}fund={{ fund.number }}&amp;q={{ q|urlencode }}&amp;risk={{ risk|urlencode }}&amp;state={{ state|urlencode }}&amp;sheet{% else %}fund{% endif %}={{ page.next_page_number }}">→</a>{% endif %}
+</div>

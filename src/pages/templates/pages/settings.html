@@ -1,0 +1,17 @@
+{% extends 'pages/stationery.html' %}
+{% block document %}
+<a class="mono" data-back href="{% url 'home' %}">← Назад</a>
+<div class="doc">
+<h2>Приватность профиля</h2>
+<p>Выберите, кто видит каждое поле. «Всем» означает всех вошедших в RLL. Друзья получают доступ после подтверждения заявки. Засекреченные данные видите только вы.</p>
+<div class="note">Личный номер доступен для поиска. Логин и список архивов видны только вам. Дата рождения и возраст настраиваются отдельно.</div>
+<form method="post" class="privacy-grid">{% csrf_token %}
+{% for field in form %}
+<fieldset><legend>{{ field.label }}</legend>
+<div>{% for option in field %}<label>{{ option.tag }}<span>{{ option.choice_label }}</span></label>{% endfor %}</div>
+{{ field.errors }}</fieldset>
+{% endfor %}
+<div class="actions"><button class="action go">Сохранить настройки</button><a class="action" href="{% url 'profile_edit' %}">Изменить анкету</a></div>
+</form>
+</div>
+{% endblock %}

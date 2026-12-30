@@ -5,12 +5,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title|default:"Вход" }} — RLL Archive</title>
-  <link rel="stylesheet" href="{% static 'pages/archive.css' %}?v=5">
+  <link rel="stylesheet" href="{% static 'pages/archive.css' %}?v=6">
   {% page_icon request.resolver_match.url_name as icon %}
   <link rel="icon" type="image/svg+xml" href="{% static icon %}">
   <script defer src="{% static 'pages/menu.js' %}"></script>
   <link rel="stylesheet" href="{% static 'pages/notifications.css' %}?v=2">
   <script defer src="{% static 'pages/notifications.js' %}"></script>
+  <script defer src="{% static 'pages/back.js' %}"></script>
   {% block head_extra %}{% endblock %}
 </head>
 <body id="rll" class="{% block body_class %}{% endblock %}">
@@ -49,16 +50,17 @@
 <div class="shade" hidden></div>
 <nav id="menu" aria-label="Меню" inert>
   <div class="row"><small>Навигация</small><button aria-label="Закрыть меню">×</button></div>
-  <a href="{% url 'home' %}">Главная</a>
+  <a href="{% url 'home' %}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3h16v18H4z M8 7h8v4H8z M8 15h8 M8 18h5"/></svg>Главная</a>
   {% if user.is_authenticated %}
-    <a href="{% url 'profile' %}">Профиль субъекта</a>
-    <a href="{% url 'archive' %}">Архив объектов</a>
-    <a href="{% url 'notifications' %}">Уведомления</a>
-    <a href="{% url 'friends' %}">Друзья</a>
-    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Выйти</button></form>
+    <a href="{% url 'profile' %}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 7 0 0 1 16 0Z"/></svg>Профиль</a>
+    <a href="{% url 'archive' %}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 11 12 3l10 8 M5 9v12h5v-7h4v7h5V9"/></svg>Архивы</a>
+    <a href="{% url 'notifications' %}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 17h16l-2-4V9a6 6 0 1 0-12 0v4z M10 20q2 3 4 0 M12 2v1"/></svg>Уведомления</a>
+    <a href="{% url 'friends' %}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M1 21a7 7 0 0 1 14 0 M15 5a4 4 0 0 1 0 7 M17 15q5 1 5 6"/></svg>Друзья</a>
+    <a href="{% url 'settings' %}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 2h6l.5 3 3 2 3-.2 1 5-2.5 2-1 3 1 2-5 3-2-2h-3l-2 2-5-3 1-3-1-3L1 11l1-5 3 .5L8 5z M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg>Настройки</a>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M11 3H4v18h7 M10 12h12 M17 7l5 5-5 5"/></svg>Выйти</button></form>
   {% else %}
-    <a href="{% url 'register' %}">Регистрация</a>
-    <a href="{% url 'login' %}">Вход</a>
+    <a href="{% url 'register' %}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h11v16H4z M9 12h12 M16 7v10"/></svg>Регистрация</a>
+    <a href="{% url 'login' %}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 3h7v18h-7 M2 12h13 M10 7l5 5-5 5"/></svg>Вход</a>
   {% endif %}
 </nav>
 <dialog id="viewer" aria-label="Просмотр фотографии">

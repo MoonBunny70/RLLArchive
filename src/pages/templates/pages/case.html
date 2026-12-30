@@ -1,0 +1,20 @@
+{% load static %}
+            <div class="folder-tab">{{ obj.personal_number|default:"Б/Н" }}</div>
+            <div class="event-date" title="Дата события">{{ obj.event_date|date:"d.m.Y"|default:"Без даты" }}</div>
+            <div class="folder-face">
+              <div class="case-photo">
+                {% if preview and obj.photo or preview and obj.cover_id %}<img loading="lazy" src="{% url 'thumbnail' fund.pk obj.pk %}" alt="">
+                {% elif obj.photo %}<img loading="lazy" src="{% url 'cover' obj.pk %}" alt="">
+                {% elif obj.cover_id %}<img loading="lazy" src="{% url 'media' obj.cover_id %}" alt="">
+                {% else %}<img class="missing" loading="lazy" src="{% static 'pages/RLL-LOGO-1.png' %}" alt="Фото отсутствует">{% endif %}
+                {% include 'pages/clip.html' with clip_id=obj.pk %}
+              </div>
+              <h3>{{ obj.title }}</h3>
+              <div class="abstract">{{ obj.description|slice:":100" }}{% if obj.description|length > 100 %}...{% endif %}</div>
+              <div class="classification">Класс объекта <strong class="brush {{ obj.danger }}">{{ obj.get_danger_display }}</strong></div>
+              <div class="case-state">
+                {% if obj.status == 'draft' %}✏️ Черновик{% else %}✅ Зарегистрирован{% endif %}
+                <div>{% if obj.registered_at %}Регистрация · {{ obj.registered_at|date:"d.m.Y" }}{% else %}Создание · {{ obj.fixation_date|date:"d.m.Y" }}{% endif %}</div>
+                {% if obj.edited %}<div>Изменён · {{ obj.updated_at|date:"d.m.Y H:i" }}</div>{% endif %}
+              </div>
+            </div>

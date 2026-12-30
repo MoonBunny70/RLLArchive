@@ -1,4 +1,4 @@
-<form class="friend-search" method="get" action="{% url 'friends' %}">
-<label for="friend-number">Поиск по личному номеру</label>
-<div><input id="friend-number" name="number" placeholder="M-001 или W-001" maxlength="10" required value="{{ number }}"><button class="action go">Поиск</button></div>
+<form class="friend-search" method="get" action="{% url 'search' %}">
+<label for="friend-number">Поиск по личному номеру или номеру архива</label>
+<div><input id="friend-number" name="number" placeholder="M-001, W-001 или FoundRLL-001" maxlength="20" required value="{{ number }}"><button class="action go">Поиск</button></div>
 </form>

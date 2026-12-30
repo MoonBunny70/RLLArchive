@@ -11,9 +11,9 @@ from .models import (
 
 # Создание Архива с прилегающим Счетчиком и ролью создателя
 @transaction.atomic
-def create_archive(*, title, description, created_by):
+def create_archive(*, title, description, created_by, discoverable=False):
     archive = Archive.objects.create(
-        title=title,
+        title=title, discoverable=discoverable,
         description=description,
         created_by=created_by,
     )

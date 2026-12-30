@@ -16,6 +16,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from accounts.models import Subject
 from archive.models import Archive, ArchiveCounter, Artifact, Media, Membership, Object, Transcript, Visualization
 from archive.services import create_archive, occupied_numbers, register_object
+from .privacy import PrivacyForm, avatar_file
 from . import undo, workflow as wf
 from .undo import discard
 from .editor_forms import (ArchiveForm, ArtifactForm, GuestForm, MediaForm,
@@ -68,6 +69,8 @@ def payload(request):
 
 
 def editor(request, title, form, back, hint="", *, submit="Сохранить", group=None):
+    if "participants" in form.fields:
+        form.fields["participants"].viewer = request
     return render(request, "pages/edit.html", {
         "title": title, "form": form, "back": back, "hint": hint, "submit": submit, "group": group,
     })
@@ -77,6 +80,17 @@ def confirm(request, title, warning, back, password=False):
     return render(request, "pages/confirm.html", {
         "title": title, "warning": warning, "back": back, "password": password,
     })
+
+
+@protected
+def settings_page(request):
+    form = PrivacyForm(payload(request), request.person)
+    if form.is_valid():
+        request.person.privacy = form.cleaned_data
+        request.person.save(update_fields=["privacy"])
+        messages.success(request, "Настройки приватности сохранены.")
+        return redirect("settings")
+    return render(request, "pages/settings.html", {"title": "Настройки", "form": form})
 
 
 @protected
@@ -125,6 +139,8 @@ def archive_edit(request, pk=None):
     if form.is_valid():
         if archive:
             form.save()
+            if not archive.discoverable:
+                archive.accessapplication_set.all().delete()
         else:
             try:
                 archive = create_archive(created_by=request.person, **form.cleaned_data)
@@ -132,6 +148,7 @@ def archive_edit(request, pk=None):
                 form.add_error(None, exc)
                 return editor(request, "Новый архив", form, reverse("archive"))
         wf.audit(request.person, archive, "Архив сохранён", archive)
+        request.session["selected_archive"] = archive.pk
         messages.success(request, "Архив сохранён.")
         return redirect("archive")
     return editor(request, "Изменить архив" if archive else "Новый архив", form, reverse("archive"))
@@ -141,6 +158,7 @@ def archive_edit(request, pk=None):
 def archive_delete(request, pk):
     archive = access(request, pk, senior=True)
     if request.method == "POST":
+        archive.accessapplication_set.all().delete()
         archive.status = Archive.Status.ARCHIVED
         archive.save(update_fields=["status"])
         messages.success(request, "Архив закрыт для всех участников.")
@@ -154,7 +172,7 @@ def member_avatar(request, pk, mid):
     from .views import private_file
     archive = access(request, pk, senior=True)
     item = get_object_or_404(archive.archive_memberships.exclude(status="ended"), pk=mid)
-    return private_file(item.subject.avatar, True)
+    return private_file(avatar_file(request, item.subject), True)
 
 
 @protected
@@ -258,6 +276,9 @@ def object_edit(request, archive_id=None, pk=None):
 @protected
 def object_delete(request, pk):
     obj = owned(request, pk)
+    back = request.GET.get("back", "")
+    if back.split("?")[0] != reverse("archive"):
+        back = ""
     if obj.author_id != request.person.pk:
         raise Http404
     if request.method == "POST":
@@ -269,10 +290,10 @@ def object_delete(request, pk):
         counter.save(update_fields=["last_number"])
         wf.audit(request.person, obj.archive, "Объект перенесён в архивное хранение", obj)
         messages.success(request, "Объект перенесён в архивное хранение.")
-        return redirect("archive")
+        return redirect(back or "archive")
     return confirm(request, "Удалить объект", f"«{obj.title}» исчезнет из списка. Материалы сохранятся "
                    "для восстановления администратором. Номер освободится для следующей регистрации.",
-                   undo.workspace_url(obj, undo.current(request, obj), "main-fields"))
+                   back or undo.workspace_url(obj, undo.current(request, obj), "main-fields"))
 
 
 @protected
@@ -300,9 +321,12 @@ def workspace(request, pk):
     if not state or request.GET.get("edit") != str(state.pk) or state.revision != obj.updated_at:
         state = undo.start(request, obj)
     transcripts = obj.transcripts.filter(archive=obj.archive)
+    edit_form = ObjectForm(instance=obj) if obj.status == "registered" else None
+    if edit_form:
+        edit_form.fields["participants"].viewer = request
     return render(request, "pages/workspace.html", {
         "state": state,
-        "edit_form": ObjectForm(instance=obj) if obj.status == "registered" else None,
+        "edit_form": edit_form,
         "me": request.member, "classes": Object.Danger.choices,
         "senior": obj.archive.archive_memberships.filter(subject=request.person, role="senior").exists(),
         "title": "Редактор досье", "obj": obj, "people_count": obj.participants.count(),

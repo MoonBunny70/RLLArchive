@@ -2,9 +2,19 @@ from django.contrib import admin
 from django.contrib.auth import views as auth
 from django.urls import path
 
-from pages import friends, editor, notifications, views, collaboration as team
+from pages import registry, friends, editor, notifications, views, collaboration as team
 
 urlpatterns = [
+    path("settings/", editor.settings_page, name="settings"),
+    path("search/", registry.search, name="search"),
+    path("subjects/<int:pk>/", registry.subject, name="directory"),
+    path("subjects/<int:pk>/photo/", registry.subject, {"avatar": True}, name="directory_photo"),
+    path("archives/<int:archive_id>/subjects/<int:pk>/", registry.subject, name="group_subject"),
+    path("archives/<int:archive_id>/subjects/<int:pk>/photo/", registry.subject, {"avatar": True}, name="group_photo"),
+    path("archives/<int:pk>/layout/", registry.layout, name="layout"),
+    path("archives/<int:pk>/thumbnail/<int:oid>/", registry.thumbnail, name="thumbnail"),
+    path("archives/<int:pk>/apply/", registry.apply, name="apply"),
+    path("archives/<int:pk>/review/<int:aid>/", registry.review, name="review"),
     path("friends/", friends.friends, name="friends"),
     path("friends/<int:pk>/", friends.profile, name="friend_profile"),
     path("friends/<int:pk>/avatar/", friends.profile, {"avatar": True}, name="friend_avatar"),

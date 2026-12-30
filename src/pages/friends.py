@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from accounts.models import Subject
+from .privacy import avatar_file
 from .editor import protected
 from .models import Friendship
 from .views import private_file, subject_file
@@ -79,5 +80,5 @@ def profile(request, pk, avatar=False):
     row = get_object_or_404(relations(request.person), accepted=True, pk=pk)
     person = row.sender if row.recipient_id == request.person.pk else row.recipient
     if avatar:
-        return private_file(person.avatar, True)
+        return private_file(avatar_file(request, person), True)
     return subject_file(request, person, friendship=row)

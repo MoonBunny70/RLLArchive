@@ -8,6 +8,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from .friends import incoming
+from .registry import applications
 from archive.models import Invitation, Notification
 
 
@@ -18,7 +19,7 @@ def pending_invites(user):
 
 
 def unread_count(user):
-    return Notification.objects.for_user(user).filter(read_at=None).count() + pending_invites(user).count() + incoming(user).count()
+    return Notification.objects.for_user(user).filter(read_at=None).count() + pending_invites(user).count() + incoming(user).count() + applications(user).count()
 
 
 @never_cache
@@ -36,16 +37,17 @@ def inbox(request):
         "recipient__archive", "request__author", "request__reviewer")
     invites = pending_invites(request.user)
     friendships = incoming(request.user)
+    requests = applications(request.user)
     total = items.filter(read_at=None).count()
     if request.GET.get("preview") == "1":
         response = render(request, "pages/notification_panel.html", {
-            "items": items[:6], "unread": total, "preview": True, "friendships": friendships[:4], "invites": invites[:4],
+            "items": items[:6], "unread": total, "preview": True, "applications": requests[:4], "friendships": friendships[:4], "invites": invites[:4],
         })
-        response["X-Unread"] = str(total + invites.count() + friendships.count())
+        response["X-Unread"] = str(total + invites.count() + friendships.count() + requests.count())
         return response
     return render(request, "pages/notifications.html", {
         "title": "Уведомления", "items": Paginator(items, 20).get_page(request.GET.get("page")),
-        "unread": total, "invites": invites, "friendships": friendships,
+        "unread": total, "invites": invites, "friendships": friendships, "applications": requests,
     })
 
 

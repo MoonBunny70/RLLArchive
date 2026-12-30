@@ -3,13 +3,13 @@ from django import template
 register = template.Library()
 
 GROUPS = {
-    "subject": {"friend_profile", "profile", "person", "profile_edit", "profile_delete"},
-    "archive": {"archive", "archive_new", "archive_edit", "archive_delete"},
+    "subject": {"directory", "group_subject", "friend_profile", "profile", "person", "profile_edit", "profile_delete"},
+    "archive": {"search", "archive", "archive_new", "archive_edit", "archive_delete"},
     "file": {"detail", "workspace"},
     "bell": {"notifications"},
     "lock": {"login", "register", "join", "accept_invite", "permissions"},
     "team": {"friends", "members", "member_change", "invitations", "requests"},
-    "edit": {"object_new", "object_edit", "object_delete", "part_new", "part_edit",
+    "edit": {"settings", "object_new", "object_edit", "object_delete", "part_new", "part_edit",
              "part_delete", "part_reset", "propose", "propose_edit"},
 }
 

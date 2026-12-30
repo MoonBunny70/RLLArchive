@@ -1,7 +1,8 @@
 {% extends 'pages/stationery.html' %}
+{% load profile_access %}
 {% block document %}
 <div class="doc">
-  <a class="mono" href="{% url 'archive' %}">← Архивы</a>
+  <a class="mono" href="{% url 'archive' %}" data-back>← Назад</a>
   <h2>Журнал действий · {{ me.archive.title }}</h2>
   <div class="mono">Последние 7 дней{% if not me.can_write %} · Только ваши действия{% endif %}</div>
   {% for log in events %}<article class="record">
@@ -21,7 +22,7 @@
     <section class="block" id="request-{{ row.pk }}">
       <small class="red">№ {{ row.pk }} · {{ row.get_status_display }} · {{ row.created_at|date:"d.m.Y H:i" }}</small>
       <h3>{{ row.get_action_display }}</h3>
-      <p>{{ row.author.first_name }} · {{ row.author.personal_number }}{% if row.target %} · {{ row.target.title }}{% endif %}</p>
+      <p>{{ row.author|display_name:request }} · {{ row.author.personal_number }}{% if row.target %} · {{ row.target.title }}{% endif %}</p>
       {% with d=row.proposal %}
         <div class="note">
           {% if d.title %}

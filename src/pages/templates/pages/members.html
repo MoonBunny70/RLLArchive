@@ -1,8 +1,9 @@
 {% extends 'pages/stationery.html' %}
+{% load profile_access %}
 {% load static %}
 {% block document %}
 <div class="doc">
-<a class="mono" href="{% url 'archive' %}">← Архивы</a>
+<a class="mono" href="{% url 'archive' %}" data-back>← Назад</a>
 <h2>Участники · {{ archive.title }}</h2>
 {% include 'pages/roles.html' %}
 <h3>Список участников</h3>
@@ -11,8 +12,8 @@
 <form method="post" class="edit">{% csrf_token %}{% include 'pages/fields.html' with form=guest_form %}<button class="action go">Создать участника</button></form></details>
 {% for m in people %}
 <article class="roster">
-<div class="badge-photo"><img alt="" src="{% if m.subject.avatar %}{% url 'member_avatar' archive.pk m.pk %}{% else %}{% static 'pages/RLL-LOGO-1.png' %}{% endif %}">{{ m.archive_number }}</div>
-<div><strong>{{ m.subject.first_name }} {{ m.subject.last_name }}</strong>
+<a class="badge-photo" href="{% url 'group_subject' archive.pk m.subject_id %}"><img alt="" src="{% if m.subject|has_photo:request %}{% url 'member_avatar' archive.pk m.pk %}{% else %}{% static 'pages/RLL-LOGO-1.png' %}{% endif %}">{{ m.archive_number }}</a>
+<div><a href="{% url 'group_subject' archive.pk m.subject_id %}"><strong>{{ m.subject|display_name:request }}</strong></a>
 <div class="{{ m.role }}">{{ m.get_role_display }}</div>
 {% if not m.subject.user_id %}<small>Без аккаунта</small>{% endif %}
 {% if m.status != 'active' %}<small>Доступ приостановлен</small>{% endif %}</div>

@@ -1,0 +1,21 @@
+{% load static %}
+      <div class="case-grid{% if m.list_view %} compact{% endif %}" style="--rows:{{ m.rows }}">
+        {% if sheet.number == 1 %}
+        <a class="add-case" href="{% if m.may_create %}{% url 'object_new' m.archive_id %}{% else %}{% url 'propose' m.archive_id 'draft' %}{% endif %}">
+          <img src="{% static 'pages/RLL-LOGO-1.png' %}" alt="">
+          <b aria-hidden="true">＋</b><strong>Добавить</strong>
+          <span>{% if m.may_create %}Новый объект{% else %}Предложить черновик{% endif %}</span>
+        </a>
+        {% endif %}
+        {% for obj in m.entries %}
+          <div class="case-slot"><a class="case-folder risk-{{ obj.danger }}" href="{% if obj.status == 'draft' %}{% url 'workspace' obj.pk %}{% else %}{% url 'detail' obj.pk %}{% endif %}">
+            {% include 'pages/case.html' %}
+          </a>
+          {% if obj.may_edit %}<div class="case-actions">
+            <a title="Редактировать" aria-label="Редактировать {{ obj.personal_number|default:obj.pk }}" href="{% if obj.status == 'draft' %}{% url 'object_edit' obj.pk %}{% else %}{% url 'workspace' obj.pk %}{% endif %}"><svg class="tool-icon pencil" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-pencil"/></svg></a>
+            {% if obj.may_delete %}<a title="Удалить" aria-label="Удалить {{ obj.personal_number|default:obj.pk }}" class="remove" href="{% url 'object_delete' obj.pk %}?back={{ request.get_full_path|urlencode:'' }}"><svg class="tool-icon bin" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-bin"/></svg></a>{% endif %}
+          </div>{% endif %}</div>
+        {% empty %}<div class="empty-case">{% if filtered %}Ничего не найдено.{% else %}В этом архиве пока нет объектов.{% endif %}</div>
+        {% endfor %}
+      </div>
+      {% if sheet.has_other_pages %}{% include 'pages/pager.html' with page=sheet label="Страница" objects=True %}{% endif %}

@@ -1,9 +1,9 @@
 {% extends 'pages/stationery.html' %}
 {% block document %}
 <div class="doc">
-<a class="mono" href="{% url 'members' archive.pk %}">← Участники</a>
+<a class="mono" href="{% if request.GET.via == 'archive' %}{% url 'archive' %}{% else %}{% url 'members' archive.pk %}{% endif %}" data-back>← Назад</a>
 <h2>Приглашения · {{ archive.title }}</h2>
-<div class="tabs"><a {% if not history %}aria-current="page"{% endif %} href="?tab=create">Создать</a><a {% if history %}aria-current="page"{% endif %} href="?tab=history">История</a></div>
+<div class="tabs"><a {% if not history %}aria-current="page"{% endif %} href="?via={{ request.GET.via|urlencode }}&amp;tab=create">Создать</a><a {% if history %}aria-current="page"{% endif %} href="?via={{ request.GET.via|urlencode }}&amp;tab=history">История</a></div>
 {% if history %}
 {% for item in rows %}
 <article class="record">

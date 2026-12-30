@@ -1,5 +1,6 @@
+{% load profile_access %}
 {% load static %}
 <a class="person-link" href="{% url 'person' obj.pk p.pk %}">
-  <img loading="lazy" alt="" src="{% if p.avatar %}{% url 'person_avatar' obj.pk p.pk %}{% else %}{% static 'pages/RLL-LOGO-1.png' %}{% endif %}">
-  <span>{{ p.archive_number|default:p.personal_number }} · {{ p.first_name }}</span>
+  <img loading="lazy" alt="" src="{% if p|has_photo:request %}{% url 'person_avatar' obj.pk p.pk %}{% else %}{% static 'pages/RLL-LOGO-1.png' %}{% endif %}">
+  <span>{{ p.archive_number|default:p.personal_number }} · {{ p|display_name:request }}</span>
 </a>

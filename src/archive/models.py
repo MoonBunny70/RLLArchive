@@ -25,7 +25,18 @@ class ArchiveCounter(models.Model):
         return f"{self.archive}: {self.last_number}"
 
 
+class RegistryLock(models.Model):
+    """Single lock shared by all archive creators, including the admin."""
+
+
 class Archive(models.Model):
+    number = models.PositiveIntegerField(null=True, unique=True, editable=False)
+    discoverable = models.BooleanField("Показывать архив в поиске", default=False)
+
+    @property
+    def code(self):
+        return f"FoundRLL-{self.number:03d}" if self.number else ""
+
     LIMIT = 10
 
     class Status(models.TextChoices):
@@ -78,6 +89,17 @@ class Archive(models.Model):
             Subject.objects.select_for_update().get(pk=self.created_by_id)
             self.clean()
             self._meta.get_field("description").run_validators(self.description)
+            if self.number is None:
+                RegistryLock.objects.select_for_update().get_or_create(pk=1)
+                self.number = 1
+                for n in Archive.objects.exclude(number=None).order_by("number").values_list("number", flat=True):
+                    if n != self.number:
+                        break
+                    self.number += 1
+        else:
+            self.number = None
+        if kwargs.get("update_fields") is not None and "status" in kwargs["update_fields"]:
+            kwargs["update_fields"] = {*kwargs["update_fields"], "number"}
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -384,7 +406,17 @@ class Transcript(models.Model):
 
 
 # Участие в архиве
+class AccessApplication(models.Model):
+    archive = models.ForeignKey(Archive, on_delete=models.CASCADE)
+    subject = models.ForeignKey("accounts.Subject", on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["archive", "subject"], name="one_application")]
+
+
 class Membership(models.Model):
+    list_view = models.BooleanField(default=False)
+
     @property
     def can_write(self):
         return self.status == self.Status.ACTIVE and self.role in (self.Role.SENIOR, self.Role.JUNIOR)

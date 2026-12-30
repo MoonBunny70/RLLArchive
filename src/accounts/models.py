@@ -12,6 +12,7 @@ class SubjectCounter(models.Model):
 
 # Create your models here.
 class Subject(models.Model):
+    privacy = models.JSONField(default=dict, blank=True, editable=False)
     class Gender(models.TextChoices):
         MALE = "M", "Мужской"
         FEMALE = "W", "Женский"

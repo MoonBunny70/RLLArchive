@@ -1,5 +1,6 @@
 {{ form.non_field_errors }}
 {% for field in form %}
+  {% if field.name == "discoverable" %}<h3>Приватность</h3>{% endif %}
   <div class="field">
     {% if field.field.widget.input_type == 'checkbox' and not field.field.widget.allow_multiple_selected %}
       <label>{{ field }} {{ field.label }}</label>

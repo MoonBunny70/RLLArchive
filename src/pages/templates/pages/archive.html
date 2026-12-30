@@ -1,9 +1,10 @@
 {% extends 'pages/paper.html' %}
 {% load static %}
-{% block paper_styles %}<link rel="stylesheet" href="{% static 'pages/registry.css' %}?v=2">{% endblock %}
+{% block paper_styles %}<link rel="stylesheet" href="{% static 'pages/registry.css' %}?v=7"><script defer src="{% static 'pages/registry.js' %}"></script>{% endblock %}
 {% block content %}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="ico-pencil" d="M4 16 17 3l4 4L8 20l-5 1z M14 6l4 4"/><path id="ico-bin" d="M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7"/><path id="ico-log" d="M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h5"/><path id="ico-plus" d="M5 12h14 M12 5v14"/><path id="ico-people" d="M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M1 21a7 7 0 0 1 14 0 M15 5a4 4 0 0 1 0 7 M17 15q5 1 5 6"/><path id="ico-search" d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6"/><path id="ico-hand" d="M8 12V4a1.5 1.5 0 0 1 3 0v7-9a1.5 1.5 0 0 1 3 0v9-7a1.5 1.5 0 0 1 3 0v8-5a1.5 1.5 0 0 1 3 0v8a8 8 0 0 1-14 5L2 13q1-3 3-1l3 3z"/><path id="ico-stats" d="M4 20v-6h3v6z M11 20V4h3v16z M18 20V9h3v11z"/><path id="ico-open" d="M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/><path id="ico-closed" d="M2 9Q12 21 22 9 M6 13l-2 3 M12 15v4 M18 13l2 3 M3 3l18 18"/></defs></svg>
 <div class="registry-page">
-  <div class="file-tools"><h1>Архив объектов</h1><span>Свои архивы · {{ owned_count }} / {{ archive_limit }}</span></div>
+  <div class="file-tools"><a data-back href="{% url 'home' %}">← Назад</a><h1>Архивы</h1><span>Свои архивы · {{ owned_count }} / {{ archive_limit }}</span></div>
   {% if user.subject.status == 'active' %}
     {% if owned_count < archive_limit %}
       <a class="create-archive" href="{% url 'archive_new' %}"><b>＋</b> Создать архив</a>
@@ -11,6 +12,7 @@
       <div class="create-archive">Лимит своих архивов достигнут. Чтобы создать новый, закройте один из своих архивов.</div>
     {% endif %}
   {% endif %}
+  {% if fund.paginator.count %}{% include 'pages/pager.html' with page=fund label="Архив" %}{% endif %}
   {% for m in memberships %}
     <article class="collection" id="archive-{{ m.archive_id }}">
       <details class="management">
@@ -22,50 +24,46 @@
           {% if m.pending %}<span>{{ m.pending }}</span>{% endif %}
         </summary>
         <div class="control-links">
-          {% if m.role == 'senior' %}<a href="{% url 'archive_edit' m.archive_id %}">Редактировать</a>{% endif %}
-          <a href="{% url 'requests' m.archive_id %}">Журнал действий{% if m.pending %} · {{ m.pending }}{% endif %}</a>
+          <form method="post" action="{% url 'layout' m.archive_id %}">{% csrf_token %}
+            <button name="layout" value="{% if m.list_view %}cards{% else %}list{% endif %}">{% if m.list_view %}▦ Отображать карточками{% else %}☷ Отображать списком{% endif %}</button>
+          </form>
+          {% if m.role == 'senior' %}<a href="{% url 'archive_edit' m.archive_id %}"><svg class="tool-icon pencil" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-pencil"/></svg>Редактировать</a>{% endif %}
+          <a href="{% url 'requests' m.archive_id %}"><svg class="tool-icon log" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-log"/></svg>Журнал действий{% if m.pending %} · {{ m.pending }}{% endif %}</a>
           {% if m.role == 'senior' %}
-            <a href="{% url 'invitations' m.archive_id %}">Приглашения</a>
-            <a href="{% url 'members' m.archive_id %}">Участники</a>
+            <a href="{% url 'invitations' m.archive_id %}?via=archive"><svg class="tool-icon plus" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-plus"/></svg>Приглашения</a>
+            <a href="{% url 'members' m.archive_id %}"><svg class="tool-icon people" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-people"/></svg>Участники</a>
           {% endif %}
-          {% if m.role == 'senior' %}<a class="close-archive" href="{% url 'archive_delete' m.archive_id %}">Удалить архив</a>{% endif %}
+          {% if m.role == 'senior' %}<a class="close-archive" href="{% url 'archive_delete' m.archive_id %}"><svg class="tool-icon bin" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-bin"/></svg>Удалить архив</a>{% endif %}
         </div>
       </details>
-      <div class="collection-head">
-        <div class="mono">Фонд {{ m.archive_id|stringformat:"02d" }}　/　{{ m.get_role_display }}</div>
+      <div class="fund-intro"><div class="collection-head">
+        <div class="mono">{{ m.archive.code }}　/　{{ m.get_role_display }}</div>
+        <div class="visibility">{% if m.archive.discoverable %}<svg class="tool-icon open" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-open"/></svg> Виден в поиске{% else %}<svg class="tool-icon closed" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-closed"/></svg> Скрыт из списка{% endif %}</div>
         <h2>{{ m.archive.title }}</h2>
       </div>
+      <form class="case-tools" method="get" id="case-tools" data-id="{{ m.archive_id }}">
+        <input type="hidden" name="fund" value="{{ fund.number }}">
+        <div class="quick-find"><input type="search" name="q" value="{{ q }}" placeholder="Поиск по номеру или названию" aria-label="Поиск по номеру или названию" maxlength="100">
+        <button aria-label="Поиск" title="Поиск"><svg class="tool-icon search" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-search"/></svg></button></div>
+        <details><summary><svg class="tool-icon stats" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-stats"/></svg>Показать<span class="sr"> статистику</span></summary>
+        <dl>{% with v=m.stats %}
+        <dt>Всего объектов</dt><dd>{{ v.total }}</dd>
+        <dt>Alpha</dt><dd>{{ v.alpha }}</dd><dt>Beta</dt><dd>{{ v.beta }}</dd><dt>Gamma</dt><dd>{{ v.gamma }}</dd>
+        <dt>Черновиков</dt><dd>{{ v.drafts }}</dd><dt>Зарегистрировано</dt><dd>{{ v.registered }}</dd>
+        {% endwith %}</dl></details>
+        <details {% if risk or state %}open{% endif %}><summary><svg class="tool-icon hand" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-hand"/></svg>Сортировка</summary>
+          <select name="risk" aria-label="Класс опасности"><option value="">Все классы</option>
+          <option value="alpha" {% if risk == 'alpha' %}selected{% endif %}>Alpha</option>
+          <option value="beta" {% if risk == 'beta' %}selected{% endif %}>Beta</option>
+          <option value="gamma" {% if risk == 'gamma' %}selected{% endif %}>Gamma</option></select>
+          <select name="state" aria-label="Статус регистрации"><option value="">Все статусы</option>
+          <option value="draft" {% if state == 'draft' %}selected{% endif %}>Черновик</option>
+          <option value="registered" {% if state == 'registered' %}selected{% endif %}>Зарегистрировано</option></select>
+          <a href="?fund={{ fund.number }}">Сбросить фильтры</a>
+        </details>
+      </form></div>
       <div class="archive-note">{{ m.archive.description|default:"Описание архива пока не добавлено."|linebreaksbr }}</div>
-      <div class="case-grid">
-        <a class="add-case" href="{% if m.may_create %}{% url 'object_new' m.archive_id %}{% else %}{% url 'propose' m.archive_id 'draft' %}{% endif %}">
-          <img src="{% static 'pages/RLL-LOGO-1.png' %}" alt="">
-          <b aria-hidden="true">＋</b><strong>Добавить</strong>
-          <span>{% if m.may_create %}Новый объект{% else %}Предложить черновик{% endif %}</span>
-        </a>
-        {% for obj in m.entries %}
-          <a class="case-folder risk-{{ obj.danger }}" href="{% if obj.status == 'draft' %}{% url 'workspace' obj.pk %}{% else %}{% url 'detail' obj.pk %}{% endif %}">
-            <div class="folder-tab">{{ obj.personal_number|default:"Б/Н" }}</div>
-            <div class="event-date" title="Дата события">{{ obj.event_date|date:"d.m.Y"|default:"Без даты" }}</div>
-            <div class="folder-face">
-              <div class="case-photo">
-                {% if obj.photo %}<img loading="lazy" src="{% url 'cover' obj.pk %}" alt="">
-                {% elif obj.cover_id %}<img loading="lazy" src="{% url 'media' obj.cover_id %}" alt="">
-                {% else %}<img class="missing" loading="lazy" src="{% static 'pages/RLL-LOGO-1.png' %}" alt="Фото отсутствует">{% endif %}
-                {% include 'pages/clip.html' with clip_id=obj.pk %}
-              </div>
-              <h3>{{ obj.title }}</h3>
-              <div class="abstract">{{ obj.description|slice:":100" }}{% if obj.description|length > 100 %}...{% endif %}</div>
-              <div class="classification">Класс объекта <strong class="brush {{ obj.danger }}">{{ obj.get_danger_display }}</strong></div>
-              <div class="case-state">
-                {% if obj.status == 'draft' %}✏️ Черновик{% else %}✅ Зарегистрирован{% endif %}
-                <div>{% if obj.registered_at %}Регистрация · {{ obj.registered_at|date:"d.m.Y" }}{% else %}Создание · {{ obj.fixation_date|date:"d.m.Y" }}{% endif %}</div>
-                {% if obj.edited %}<div>Изменён · {{ obj.updated_at|date:"d.m.Y H:i" }}</div>{% endif %}
-              </div>
-            </div>
-          </a>
-        {% empty %}<div class="empty-case">В этом архиве пока нет объектов.</div>
-        {% endfor %}
-      </div>
+      <div id="case-results" aria-live="polite">{% include 'pages/results.html' %}</div>
       <div class="motto">Remember. Laugh. Love</div>
     </article>
   {% empty %}<div class="no-archives">Нет доступных архивов.</div>{% endfor %}

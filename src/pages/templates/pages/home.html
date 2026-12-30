@@ -4,13 +4,14 @@
 {% if user.is_authenticated %}{% include 'pages/search.html' %}{% endif %}
 <div class="cover-page">
   <div>
-    <div class="mono red">Фонд личных историй</div>
+    <div class="mono red">Бюро личных воспоминаний</div>
     <h1>RLL ARCHIVE</h1>
     <div class="mono slogan">Remember. Laugh. Love.</div>
-    <p>Соберите фотографии, разговоры и памятные вещи в одно досье. Пригласите тех, кто был рядом, и дополните историю вместе.</p>
+    <p>У каждой компании есть история, которую все помнят по-разному. Откройте на неё дело. Приложите снимок, восстановите диалог и позовите тех, кто был рядом.</p>
+    <p>Найдите друга по личному номеру или введите номер архива, чтобы заглянуть в открытый фонд и попросить доступ.</p>
     <div class="actions">
       {% if user.is_authenticated %}
-        <a class="action go" href="{% url 'archive' %}">Открыть архив　→</a>
+        <a class="action go" href="{% url 'archive' %}">Мои архивы　→</a>
         <a class="action" href="{% url 'profile' %}">Мой профиль</a>
       {% else %}
         <a class="action go" href="{% url 'register' %}">Регистрация　→</a>

@@ -2,7 +2,7 @@
 {% block category %}Редактор архива{% endblock %}
 {% block document %}
 <div class="doc">
-  <a class="mono" href="{{ back }}">← Назад</a>
+  <a class="mono" href="{{ back }}" data-back>← Назад</a>
   <h2>{{ title }}</h2>
   {% if hint %}<div class="note">{{ hint }}</div>{% endif %}
   {% if form.avatar and user.subject.avatar %}<img class="portrait" src="{% url 'avatar' %}" alt="Текущее фото">{% endif %}

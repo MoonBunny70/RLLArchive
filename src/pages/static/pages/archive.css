@@ -131,3 +131,6 @@
 #rll .friend-request {padding:16px;border-bottom:1px solid #94836e;background:#f1ede2;color:#272822;overflow-wrap:anywhere}
 #rll .friend-request button {padding:8px 12px;background:#26364b;color:white;margin:4px}
 #rll .friend-request button:last-child {background:#87382c}
+
+#rll #menu svg {width:21px;height:21px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;margin-right:14px;color:#dfc99e}
+#rll #menu form button {text-align:left}

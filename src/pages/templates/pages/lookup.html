@@ -1,0 +1,22 @@
+{% extends 'pages/paper.html' %}
+{% load static profile_access %}
+{% block paper_styles %}<link rel="stylesheet" href="{% static 'pages/registry.css' %}?v=7">{% endblock %}
+{% block content %}
+<div class="registry-page">
+<div class="file-tools"><a href="{% url 'home' %}" data-back>← Назад</a></div>
+<article class="collection">
+{% if fund %}
+  <div class="fund-intro"><div><div class="mono">{{ fund.code }}</div>
+  <h2>{{ fund.title }}</h2>
+  <p>Создатель · <a href="{% url 'directory' fund.created_by_id %}" class="creator"><img alt="" src="{% if fund.created_by|has_photo:request %}{% url 'directory_photo' fund.created_by_id %}{% else %}{% static 'pages/RLL-LOGO-1.png' %}{% endif %}">{{ fund.created_by.personal_number }}</a></p></div>
+  {% if member %}<p>{{ member.get_status_display }} · {{ member.get_role_display }}</p>
+  {% elif pending %}<p>Заявка на рассмотрении</p>
+  {% else %}<form method="post" action="{% url 'apply' fund.pk %}">{% csrf_token %}<button class="apply-access">Подать заявку на роль наблюдателя</button></form>{% endif %}
+  </div><div class="archive-note">Последние зарегистрированные объекты · Досье доступны только участникам архива.</div>
+  <div class="case-grid previews">
+    {% for obj in entries %}<article class="case-folder risk-{{ obj.danger }}">{% include 'pages/case.html' with preview=True %}</article>
+    {% empty %}<p>Нет зарегистрированных объектов.</p>{% endfor %}
+  </div>
+{% elif hidden %}<h2>СКРЫТ ПОЛЬЗОВАТЕЛЕМ</h2>{% else %}<h2>Архив не найден</h2>{% endif %}
+</article></div>
+{% endblock %}

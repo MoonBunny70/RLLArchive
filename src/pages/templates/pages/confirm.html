@@ -2,7 +2,7 @@
 {% block category %}Подтверждение действия{% endblock %}
 {% block document %}
 <div class="doc">
-  <small class="red">Подтверждение</small>
+  <a class="mono" data-back href="{{ back }}">← Назад</a> <small class="red">Подтверждение</small>
   <h2>{{ title }}?</h2>
   <p>{{ warning }}</p>
   <form method="post">{% csrf_token %}

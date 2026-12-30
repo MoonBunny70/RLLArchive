@@ -88,7 +88,9 @@ class WebEditorTests(TestCase):
         for n in range(9):
             self.send("archive_new", title=f"Фонд {n}", description="я" * 350)
         page = self.client.get(reverse("archive"))
-        self.assertContains(page, 'class="collection"', count=11)
+        self.assertContains(page, 'class="collection"', count=1)
+        self.assertEqual(page.context["fund"].paginator.num_pages, 11)
+        self.assertContains(self.client.get("/archive/?fund=2"), "Приглашение")
         self.assertNotContains(page, f'href="{url}"')
         self.assertContains(self.client.post(url, {"title": "Ещё"}), "не более 10")
         self.send("archive_edit", self.archive.pk, title="Переименован")
@@ -378,6 +380,129 @@ class WebEditorTests(TestCase):
         member.status = "suspended"
         member.save()
         self.assertEqual(self.client.post(reverse("object_new", args=[a])).status_code, 404)
+
+    def test_fund_numbers_and_pages(self):
+        middle = create_archive(title="Второй", description="", created_by=self.author)
+        last = create_archive(title="Третий", description="", created_by=self.friend)
+        self.send("archive_delete", middle.pk)
+        replacement = create_archive(title="Замена", description="", created_by=self.author)
+        self.assertEqual(replacement.code, "FoundRLL-002")
+        last.refresh_from_db()
+        self.assertEqual(last.code, "FoundRLL-003")
+        for i in range(25):
+            Object.objects.create(archive=self.archive, author=self.author, title=str(i), description="Текст")
+        for layout, sizes in [("cards", [11, 12, 2]), ("list", [23, 2])]:
+            self.send("layout", self.archive.pk, layout=layout)
+            seen = set()
+            for n, size in enumerate(sizes, 1):
+                page = self.client.get("/archive/", {"sheet": n})
+                self.assertContains(page, 'class="add-case"', count=int(n == 1))
+                self.assertContains(page, 'class="case-folder', count=size)
+                seen.update(o.pk for o in page.context["memberships"][0].entries)
+            self.assertEqual(len(seen), 25)
+
+    def test_public_preview(self):
+        from archive.models import AccessApplication
+        from django.utils import timezone
+        url = reverse("search") + "?number=" + self.archive.code
+        self.client.force_login(self.friend.user)
+        self.assertContains(self.client.get(url), "СКРЫТ ПОЛЬЗОВАТЕЛЕМ")
+        self.assertNotContains(self.client.get(url), self.archive.title)
+        self.assertEqual(self.client.post(reverse("apply", args=[self.archive.pk])).status_code, 404)
+        self.client.force_login(self.user)
+        self.send("archive_edit", self.archive.pk, title="Открытый", discoverable="on")
+        for i in range(7):
+            obj = Object.objects.create(archive=self.archive, author=self.author, title=f"Запись {i}",
+                status="registered", registered_at=timezone.now(), photo=photo(), description="Проверка")
+        self.client.force_login(self.friend.user)
+        page = self.client.get(url)
+        self.assertContains(page, 'class="case-folder', count=6)
+        self.assertNotContains(page, "Запись 0")
+        thumb = reverse("thumbnail", args=[self.archive.pk, obj.pk])
+        self.assertContains(page, thumb)
+        self.assertEqual(self.client.get(thumb)["Content-Type"], "image/jpeg")
+        self.assertEqual(self.client.get(reverse("cover", args=[obj.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("detail", args=[obj.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("members", args=[self.archive.pk])).status_code, 404)
+        self.send("apply", self.archive.pk)
+        self.send("apply", self.archive.pk)
+        row = AccessApplication.objects.get()
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(reverse("notifications")), "Заявка в наблюдатели")
+        self.send("review", self.archive.pk, row.pk, action="accept")
+        self.assertEqual(Membership.objects.get(subject=self.friend).role, "observer")
+        self.send("archive_edit", self.archive.pk, title="Закрытый")
+        self.assertEqual(self.client.get(thumb).status_code, 404)
+
+    def test_directory(self):
+        self.friend.avatar = photo()
+        self.friend.hobbies = "Скрипка"
+        self.friend.save()
+        page = self.client.get(reverse("search"), {"number": self.friend.personal_number})
+        path = reverse("directory", args=[self.friend.pk])
+        self.assertContains(page, path)
+        self.assertContains(page, reverse("directory_photo", args=[self.friend.pk]))
+        self.assertContains(self.client.get(path), "Скрипка")
+        self.assertNotContains(self.client.get(path), "Удалить профиль")
+        self.assertContains(self.client.get(reverse("settings")), "Настройки")
+
+    def test_profile_privacy(self):
+        from .models import Friendship
+        from .privacy import FIELDS
+        self.author.avatar = photo()
+        self.author.first_name = "HiddenName"
+        self.author.hometown = "FriendTown"
+        self.author.hobbies = "VisibleHobby"
+        self.author.email = "hidden@domain.test"
+        self.author.save()
+        values = {key: "private" for key in FIELDS}
+        values.update(hometown="friends", avatar="friends", hobbies="all")
+        self.send("settings", **values)
+        self.assertContains(self.client.get("/profile/"), "HiddenName")
+        self.client.force_login(self.friend.user)
+        path = reverse("directory", args=[self.author.pk])
+        image = reverse("directory_photo", args=[self.author.pk])
+        relation = Friendship.objects.create(sender=self.author, recipient=self.friend)
+        page = self.client.get(path)
+        self.assertContains(page, "VisibleHobby")
+        for value in ["FriendTown", "HiddenName", self.author.email, image]:
+            self.assertNotContains(page, value)
+        self.assertNotContains(self.client.get("/search/", {"number":self.author.personal_number}), "HiddenName")
+        self.assertEqual(self.client.get(image).status_code, 404)
+        relation.accepted = True
+        relation.save()
+        self.assertContains(self.client.get(path), "FriendTown")
+        self.assertNotContains(self.client.get(path), "HiddenName")
+        response = self.client.get(image)
+        self.assertEqual(response.status_code, 200)
+        response.close()
+        relation.delete()
+        self.assertEqual(self.client.get(image).status_code, 404)
+
+    def test_live_filters_and_permissions(self):
+        for title, danger in [("Лето", "alpha"), ("Лего", "gamma"), ("Дрова", "beta")]:
+            obj = Object.objects.create(archive=self.archive, author=self.author, title=title,
+                                        description="Описание", danger=danger)
+        page = self.client.get("/archive/", {"q": "ле"})
+        self.assertContains(page, "Лето")
+        self.assertContains(page, "Лего")
+        self.assertNotContains(page, "Дрова")
+        self.assertEqual(page.context["memberships"][0].stats["total"], 3)
+        page = self.client.get("/archive/", {"q": "ле", "state":"draft", "risk":"gamma"},
+                               HTTP_X_ARCHIVE=str(self.archive.pk))
+        self.assertContains(page, "Лего")
+        self.assertNotContains(page, "Лето")
+        self.assertNotContains(page, "<html")
+        self.assertContains(page, "case-actions")
+        obj.status = "registered"
+        obj.personal_number = "RLL-009"
+        obj.save()
+        Membership.objects.create(subject=self.friend, archive=self.archive)
+        self.client.force_login(self.friend.user)
+        page = self.client.get("/archive/", {"q":"rll-009"})
+        self.assertContains(page, "Дрова")
+        self.assertNotContains(page, "case-actions")
+        self.assertEqual(page.context["memberships"][0].stats["total"], 1)
 
     def test_archive_changes(self):
         self.send("archive_new", title="Отпуск")
