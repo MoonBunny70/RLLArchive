@@ -19,7 +19,14 @@ from archive.models import (Action, ApprovalAttachment, ApprovalRequest, Artifac
 STANDING = (Action.DRAFT, Action.GUEST)
 
 
+def archive_numbers(archive):
+    return dict(Invitation.objects.filter(archive=archive, status="accepted", guest__isnull=False)
+                .order_by("pk").values_list("recipient_id", "guest__personal_number"))
+
+
 def audit(actor, archive, event, entity, subject=None):
+    if isinstance(entity, Object):
+        event = f"{event} · {entity.personal_number or 'Черновик'} · {entity.title}"[:100]
     AuditLog.objects.create(archive=archive, actor=actor, subject=subject, event=event,
                             entity=entity._meta.model_name, entity_id=entity.pk)
 
@@ -59,7 +66,19 @@ def invalidate(member, actor):
     ).update(status="cancelled", decided_at=now)
 
 
-def issue(request, archive, role, email="", days=7, guest=None, recipient=None):
+def issue(request, archive, role, email="", days=7, guest=None, recipient_id=None, number="", link=False):
+    if sum(map(bool, (email, recipient_id, link))) != 1:
+        raise ValidationError("Нужен один получатель.")
+    recipient = None
+    if recipient_id:
+        recipient = Subject.objects.filter(pk=recipient_id, personal_number=number, status="active",
+                                           user__is_active=True).first()
+        if not recipient:
+            raise ValidationError("Получатель недоступен.")
+        if Membership.objects.filter(archive=archive, subject=recipient).exclude(status="ended").exists():
+            raise ValidationError("Этот субъект уже состоит в архиве.")
+    if email and settings.EMAIL_BACKEND.endswith("dummy.EmailBackend"):
+        raise ValidationError("SMTP не настроен. Укажите настройки почты в .env или пригласите по личному номеру.")
     token = token_urlsafe(32)
     item = Invitation.objects.create(
         archive=archive, sender=request.person, role=role, guest=guest, recipient=recipient, email=email,
@@ -152,6 +171,7 @@ def remove_attachments(req):
 
 
 def purge():
+    AuditLog.objects.filter(created_at__lt=timezone.now() - timedelta(days=7)).delete()
     cutoff = timezone.now() - timedelta(days=30)
     ids = ApprovalRequest.objects.filter(status__in=["rejected", "withdrawn"], decided_at__lte=cutoff)
     count = 0
@@ -180,7 +200,7 @@ def _apply(request, req, stack):
         Membership.objects.create(archive=req.archive, subject=form.save())
         return
     if req.action == Action.INVITE:
-        issue(request, req.archive, "observer", email=req.proposal["email"])
+        issue(request, req.archive, "observer", **req.proposal)
         return
     if req.action == Action.EDIT:
         obj = Object.objects.select_for_update().filter(

@@ -33,6 +33,14 @@ def initialize_archive(archive):
     )
 
 
+def occupied_numbers(archive):
+    """Вызывать после блокировки счётчика архива."""
+    numbers = archive.archive_objects.exclude(status=Object.Status.ARCHIVED).values_list(
+        "personal_number", flat=True
+    )
+    return {int(n[4:]) for n in numbers if n and n.startswith("RLL-") and n[4:].isdecimal()}
+
+
 # Регистрация с приобретением номера
 @transaction.atomic
 def register_object(object_id):
@@ -65,19 +73,14 @@ def register_object(object_id):
         .get(archive=obj.archive)
     )
 
-    next_number = counter.last_number + 1
+    used = occupied_numbers(obj.archive)
+    next_number = 1
+    while next_number in used:
+        next_number += 1
     personal_number = f"RLL-{next_number:03d}"
-
-    # Номер не занят
-    if Object.objects.filter(
-        archive=obj.archive,
-        personal_number=personal_number,
-    ).exists():
-        raise ValueError(
-            f"Номер {personal_number} уже используется "
-            f"в архиве «{obj.archive.title}»."
-            "Проверьте счетчик архива. "
-        )
+    # Older versions kept the unique number on soft-deleted objects.
+    Object.objects.filter(archive=obj.archive, status=Object.Status.ARCHIVED,
+                          personal_number=personal_number).update(personal_number=None)
 
     obj.personal_number = personal_number
     obj.status = Object.Status.REGISTERED
@@ -96,7 +99,7 @@ def register_object(object_id):
             ]
     )
 
-    counter.last_number = next_number
+    counter.last_number = max(next_number, max(used, default=0))
     counter.save(update_fields=["last_number"])
 
     return obj

@@ -14,8 +14,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.models import Subject
-from archive.models import Archive, Artifact, Media, Membership, Object, Transcript, Visualization
-from archive.services import create_archive, register_object
+from archive.models import Archive, ArchiveCounter, Artifact, Media, Membership, Object, Transcript, Visualization
+from archive.services import create_archive, occupied_numbers, register_object
 from . import undo, workflow as wf
 from .undo import discard
 from .editor_forms import (ArchiveForm, ArtifactForm, GuestForm, MediaForm,
@@ -127,10 +127,11 @@ def archive_edit(request, pk=None):
             form.save()
         else:
             try:
-                create_archive(created_by=request.person, **form.cleaned_data)
+                archive = create_archive(created_by=request.person, **form.cleaned_data)
             except ValidationError as exc:
                 form.add_error(None, exc)
                 return editor(request, "Новый архив", form, reverse("archive"))
+        wf.audit(request.person, archive, "Архив сохранён", archive)
         messages.success(request, "Архив сохранён.")
         return redirect("archive")
     return editor(request, "Изменить архив" if archive else "Новый архив", form, reverse("archive"))
@@ -149,16 +150,30 @@ def archive_delete(request, pk):
 
 
 @protected
+def member_avatar(request, pk, mid):
+    from .views import private_file
+    archive = access(request, pk, senior=True)
+    item = get_object_or_404(archive.archive_memberships.exclude(status="ended"), pk=mid)
+    return private_file(item.subject.avatar, True)
+
+
+@protected
 def members(request, pk):
     archive = access(request, pk, senior=True)
     guest_form = GuestForm(payload(request))
     if guest_form.is_valid():
         Membership.objects.create(archive=archive, subject=guest_form.save())
+        wf.audit(request.person, archive, "Субъект создан без аккаунта", archive)
         messages.success(request, "Субъект создан без аккаунта.")
         return redirect("members", pk)
+    people = list(archive.archive_memberships.exclude(status="ended").select_related("subject"))
+    numbers = wf.archive_numbers(archive)
+    for member in people:
+        member.archive_number = numbers.get(member.subject_id, member.subject.personal_number)
+    people.sort(key=lambda m: (["senior", "junior", "observer"].index(m.role), m.archive_number))
     return render(request, "pages/members.html", {
         "title": "Участники", "archive": archive, "guest_form": guest_form,
-        "people": archive.archive_memberships.exclude(status="ended").select_related("subject"),
+        "people": people,
     })
 
 
@@ -169,6 +184,8 @@ def member_change(request, pk, mid):
     item = get_object_or_404(archive.archive_memberships.exclude(role="senior"), pk=mid,
                              status__in=["active", "suspended"])
     action = request.POST.get("action")
+    if not item.subject.user_id and action != "ended":
+        raise PermissionDenied
     if action in ("ended", "junior", "observer", "transfer") and action != item.role:
         if action != "transfer":
             wf.invalidate(item, request.person)
@@ -225,6 +242,7 @@ def object_edit(request, archive_id=None, pk=None):
         form.save()
         if old.name and old.name != obj.photo.name:
             discard(old)
+        wf.audit(request.person, obj.archive, "Данные объекта сохранены", obj)
         messages.success(request, "Данные объекта сохранены.")
         if pk:
             undo.record(state, obj)
@@ -243,12 +261,17 @@ def object_delete(request, pk):
     if obj.author_id != request.person.pk:
         raise Http404
     if request.method == "POST":
+        counter = ArchiveCounter.objects.select_for_update().get(archive=obj.archive)
         obj.status = Object.Status.ARCHIVED
-        obj.save(update_fields=["status", "updated_at"])
+        obj.personal_number = None
+        obj.save(update_fields=["status", "personal_number", "updated_at"])
+        counter.last_number = max(occupied_numbers(obj.archive), default=0)
+        counter.save(update_fields=["last_number"])
+        wf.audit(request.person, obj.archive, "Объект перенесён в архивное хранение", obj)
         messages.success(request, "Объект перенесён в архивное хранение.")
         return redirect("archive")
     return confirm(request, "Удалить объект", f"«{obj.title}» исчезнет из списка. Материалы сохранятся "
-                   "для восстановления администратором. Номер не будет выдан повторно.",
+                   "для восстановления администратором. Номер освободится для следующей регистрации.",
                    undo.workspace_url(obj, undo.current(request, obj), "main-fields"))
 
 
@@ -265,11 +288,12 @@ def workspace(request, pk):
             with transaction.atomic():
                 obj.danger = danger
                 obj.save(update_fields=["danger"])
-                register_object(obj.pk)
+                obj = register_object(obj.pk)
         except ValueError as exc:
             messages.error(request, str(exc))
             return redirect(undo.workspace_url(obj, undo.current(request, obj), "registration"))
         request.session.pop(f"editor:{obj.pk}", None)
+        wf.audit(request.person, obj.archive, "Объект зарегистрирован и доступен участникам архива", obj)
         messages.success(request, "Объект зарегистрирован и доступен участникам архива.")
         return redirect("detail", pk)
     state = undo.current(request, obj) if request.GET.get("edit") else None
@@ -351,6 +375,7 @@ def part_edit(request, pk, kind, item_id=None):
         except ValidationError as exc:
             form.add_error(None, " ".join(exc.messages))
         else:
+            wf.audit(request.person, obj.archive, "Материал сохранён", obj)
             messages.success(request, "Материал сохранён.")
             return redirect(undo.workspace_url(obj, state, kind))
     hint = "Общая стенограмма. Изменения сохранятся отдельной копией в этом досье." if shared else obj.title
@@ -384,6 +409,7 @@ def part_delete(request, pk, kind, item_id):
             messages.error(request, "Материал связан с другими записями или обязателен для досье. "
                            "Сначала уберите зависимые связи либо замените содержимое.")
         else:
+            wf.audit(request.person, obj.archive, "Материал удалён из досье", obj)
             messages.success(request, "Материал удалён из досье.")
         return redirect(undo.workspace_url(obj, state, kind))
     warning = ("Общая стенограмма останется в остальных досье." if shared else
@@ -414,5 +440,6 @@ def part_reset(request, pk, kind):
     except (ProtectedError, IntegrityError):
         messages.error(request, "Раздел связан с другими материалами. Сначала отмените изменения в зависимом разделе.")
     else:
+        wf.audit(request.person, obj.archive, "Восстановлено состояние раздела при открытии редактора", obj)
         messages.success(request, "Восстановлено состояние раздела при открытии редактора.")
     return redirect(back)

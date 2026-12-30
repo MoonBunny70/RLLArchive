@@ -3,7 +3,8 @@
 {% block paper_styles %}<link rel="stylesheet" href="{% static 'pages/subject.css' %}">{% endblock %}
 {% block content %}
 <div class="file-tools">
-  {% if object_id %}<a href="{% url 'detail' object_id %}">← Вернуться к досье</a>
+  {% if friendship %}<a href="{% url 'friends' %}">← Друзья</a>
+  {% elif object_id %}<a href="{% url 'detail' object_id %}">← Вернуться к досье</a>
   {% else %}<a href="{% url 'archive' %}">← Открыть архив</a>
     {% if person %}<a href="{% url 'profile_edit' %}">Изменить профиль и фото</a>{% endif %}
   {% endif %}
@@ -14,8 +15,8 @@
     <div class="portrait-mount">
       {% if person.avatar %}
         <button class="preview" type="button">
-          <img src="{% if object_id %}{% url 'person_avatar' object_id person.pk %}{% else %}{% url 'avatar' %}{% endif %}" alt="Фотография субъекта">
-          <span>{{ person.personal_number }}</span>
+          <img src="{% if friendship %}{% url 'friend_avatar' friendship.pk %}{% elif object_id %}{% url 'person_avatar' object_id person.pk %}{% else %}{% url 'avatar' %}{% endif %}" alt="Фотография субъекта">
+          <span>{{ person.archive_number|default:person.personal_number }}</span>
         </button>
       {% else %}
         <div class="photo-blank"><img src="{% static 'pages/RLL-LOGO-1.png' %}" alt="RLL"><span>Фото отсутствует</span></div>
@@ -29,14 +30,14 @@
         </div>
         <img src="{% static 'pages/RLL-LOGO-1.png' %}" alt="RLL">
       </div>
-      <div class="subject-index">RLL &nbsp; / &nbsp; {{ person.personal_number }}</div>
+      <div class="subject-index">RLL &nbsp; / &nbsp; {{ person.archive_number|default:person.personal_number }}</div>
       <h1>ДОСЬЕ ЛИЧНОСТИ</h1>
     </div>
   </div>
   <div class="personal-note"><strong>Личный статус</strong><div>{{ person.profile_status|default:"Статус пока не задан"|linebreaksbr }}</div></div>
   <dl class="facts">
     <div class="full name"><dt>Фамилия, имя, отчество</dt><dd>{{ person.last_name }} {{ person.first_name }}{% if person.patronymic %} {{ person.patronymic }}{% endif %}</dd></div>
-    <div><dt>Личный номер</dt><dd>{{ person.personal_number }}</dd></div>
+    <div><dt>Личный номер</dt><dd>{{ person.archive_number|default:person.personal_number }}</dd></div>
     <div><dt>Статус профиля</dt><dd><i class="state-{{ person.status }}"></i>{{ person.get_status_display }}</dd></div>
     <div><dt>Дата рождения</dt><dd>{{ private.birth_date|date:"d.m.Y"|default:"Засекречено" }}</dd></div>
     <div><dt>Пол</dt><dd>{{ person.get_gender_display }}</dd></div>
@@ -50,19 +51,19 @@
     <div class="half"><dt>Отношение к алкоголю</dt><dd>{{ private.get_alcohol_attitude_display|default:"Засекречено" }}</dd></div>
     <div class="full"><dt>Хобби</dt><dd>{{ private.hobbies|default:"Засекречено"|linebreaksbr }}</dd></div>
   </dl>
-  {% if not object_id %}
+  {% if not object_id and not friendship %}
     <div class="access-list">
       <h2>Допуск к архивам</h2>
       {% for m in memberships %}<div><a href="{% url 'archive' %}">{{ m.archive.title }}</a><span>{{ m.get_role_display }}</span></div>{% empty %}Нет доступных архивов.{% endfor %}
     </div>
   {% endif %}
-  <div class="signoff"><span>Конфиденциально</span><div class="file-number">{{ person.personal_number }} &nbsp; / &nbsp; 01</div></div>
+  <div class="signoff"><span>Конфиденциально</span><div class="file-number">{{ person.archive_number|default:person.personal_number }} &nbsp; / &nbsp; 01</div></div>
 {% else %}
   <p>У аккаунта нет активного субъекта. Обратитесь к администратору для привязки профиля.</p>
 {% endif %}
   <div class="motto">Remember. Laugh. Love</div>
 </article>
-{% if person and not object_id %}
+{% if person and not object_id and not friendship %}
 <div class="file-tools account-tools"><span>Логин · {{ user.username }}</span><a href="{% url 'profile_delete' %}">Удалить профиль</a></div>
 {% endif %}
 {% endblock %}

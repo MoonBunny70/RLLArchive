@@ -9,7 +9,7 @@
     {% if field.name == 'participants' and group %}
       <div class="tools">
         <a class="action" target="_blank" rel="noopener" href="{% url 'propose' group.archive_id 'guest' %}">＋ Добавить участника</a>
-        {% if group.role == 'senior' %}<a target="_blank" rel="noopener" href="{% url 'invitations' group.archive_id %}">Пригласить по ссылке ↗</a>{% endif %}
+        {% if group.role == 'senior' %}<a target="_blank" rel="noopener" href="{% url 'invitations' group.archive_id %}">Приглашения ↗</a>{% endif %}
         <button type="button" class="action" data-people="{% url 'people' group.archive_id %}">Обновить список</button>
       </div>
       <div class="hint" aria-live="polite">Добавление откроется в новой вкладке. Затем обновите список, не закрывая форму.</div>

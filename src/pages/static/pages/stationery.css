@@ -100,3 +100,48 @@
 
 #rll .section-message {flex-basis:100%;margin-bottom:10px;padding:10px 14px}
 #rll .entry-page label {margin-top:0}
+
+#rll .stationery :is(audio,video) {display:block;width:min(100%,460px);max-height:300px;margin:12px 0}
+#rll .stationery video {background:#191915}
+
+/* Archive registers */
+#rll .tabs, #rll .role-options, #rll #id_method {display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+#rll .tabs {border-bottom:1px solid var(--line);gap:0}
+#rll .tabs a {padding:10px 24px;text-decoration:none}
+#rll .tabs [aria-current] {background:#26364b;color:#fffaf0}
+#rll .ranks {border:1px solid var(--line);margin:18px 0 30px;padding:5px;background:#fff9}
+#rll .ranks>div {display:grid;grid-template-columns: minmax(155px,30%) 1fr;gap:12px;border-left:4px solid;padding:14px;margin:3px;background:#e6e5df66}
+#rll .ranks span {color:#423e37;font-size:15px}
+#rll .senior {color:#193773}
+#rll .junior {color:#126a91}
+#rll .observer {color:#5d6066}
+#rll .role-options label,#rll #id_method label {display:block;border:1px solid;padding:9px 14px;cursor:pointer;font-weight:600}
+#rll .role-options label:has(:checked),#rll #id_method label:has(:checked) {background:#e2e8eb;box-shadow:inset 0 -3px currentColor}
+#rll .role-options input {accent-color:currentColor}
+#rll .record {display:grid;gap:6px;border-bottom:1px solid var(--line);padding:20px 10px;overflow-wrap:anywhere}
+#rll .stamp-state {justify-self:start;padding:3px 9px;border:1px solid;text-transform:uppercase;letter-spacing:.07em;font-size:13px}
+#rll .accepted {color:#25633b;background:#e2eddf}
+#rll .pending {color:#54575a;background:#edece8}
+#rll .expired {color:#a34809;background:#ffe7c7}
+#rll .declined {color:#9e2924;background:#ffe3d7}
+#rll .cancelled {color:#9c3769;background:#f9dbe9}
+#rll .roster {display:grid;grid-template-columns:84px minmax(0,1fr) auto;align-items:center;gap:16px;padding:18px 8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#rll .badge-photo {text-align:center;font:700 14px/1.6 Consolas,monospace}
+#rll .badge-photo img {display:block;width:68px;height:76px;object-fit:cover;margin:0 auto 5px;padding:3px;background:white;box-shadow:1px 2px 4px #31291644}
+#rll .add-row {display:block;cursor:pointer;text-decoration:none;text-align:center;padding:13px;border:1px dashed #817966;margin:10px 0;background:#e1ded34d}
+#rll .gear {max-width:275px}
+#rll .gear summary {cursor:pointer}
+#rll .gear>summary {list-style:none;text-align:right;font-size:25px;padding:4px 12px}
+#rll .gear button,#rll .gear details summary {display:block;width:100%;padding:11px 8px;text-align:left;border-bottom:1px solid var(--line);font-size:15px}
+#rll .gear button:hover,#rll .gear summary:hover,#rll .add-row:hover {background:#e6e2d5}
+#rll .friend-search {margin:0 0 28px}
+#rll .friend-search>div {display:flex;gap:8px}
+#rll .friend-search input {flex:1}
+#rll .friend-search button {flex:none}
+#rll #invite-link {margin-bottom:14px;width:100%}
+@media(max-width:680px){
+ #rll .ranks>div {grid-template-columns:1fr;gap:4px}
+ #rll .roster {grid-template-columns:72px minmax(0,1fr) auto;gap:8px}
+ #rll .roster>.gear[open],#rll .roster>form {grid-column:1/-1;max-width:none}
+ #rll .tabs a {padding:10px 15px}
+}

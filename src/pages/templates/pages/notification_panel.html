@@ -6,6 +6,15 @@
     </form>
   {% endif %}
 </div>
+{% for row in friendships %}
+<form class="friend-request" method="post" action="{% url 'friend_decide' row.pk %}">{% csrf_token %}
+  <strong>Заявка в друзья</strong><p>{{ row.sender.first_name }} {{ row.sender.last_name }} · {{ row.sender.personal_number }}</p>
+  <button name="action" value="accept">Принять</button><button name="action" value="decline">Отклонить</button>
+</form>
+{% endfor %}
+{% for invite in invites %}
+  <a class="inbox-all" href="{% url 'personal_invite' invite.pk %}"><span class="new-dot">●</span> Приглашение в архив «{{ invite.archive.title }}» · {{ invite.get_role_display }} →</a>
+{% endfor %}
 {% for item in items %}
   <form method="post" action="{% url 'notification_open' item.pk %}" class="inbox-row{% if not item.read_at %} unread{% endif %}">
     {% csrf_token %}
@@ -22,6 +31,6 @@
     </button>
   </form>
 {% empty %}
-  <div class="inbox-empty">Уведомлений пока нет.</div>
+  {% if not invites and not friendships %}<div class="inbox-empty">Уведомлений пока нет.</div>{% endif %}
 {% endfor %}
 {% if preview %}<a class="inbox-all" href="{% url 'notifications' %}">Все уведомления →</a>{% endif %}

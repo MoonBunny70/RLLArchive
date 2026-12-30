@@ -23,12 +23,11 @@
         </summary>
         <div class="control-links">
           {% if m.role == 'senior' %}<a href="{% url 'archive_edit' m.archive_id %}">Редактировать</a>{% endif %}
-          <a href="{% url 'requests' m.archive_id %}">Запросы{% if m.pending %} · {{ m.pending }}{% endif %}</a>
+          <a href="{% url 'requests' m.archive_id %}">Журнал действий{% if m.pending %} · {{ m.pending }}{% endif %}</a>
           {% if m.role == 'senior' %}
-            <a href="{% url 'invitations' m.archive_id %}">Пригласить</a>
-            <a href="{% url 'members' m.archive_id %}">Участники и права</a>
+            <a href="{% url 'invitations' m.archive_id %}">Приглашения</a>
+            <a href="{% url 'members' m.archive_id %}">Участники</a>
           {% endif %}
-          {% if m.can_manage %}<a href="{% url 'permissions' m.archive_id %}">Разрешения</a>{% endif %}
           {% if m.role == 'senior' %}<a class="close-archive" href="{% url 'archive_delete' m.archive_id %}">Удалить архив</a>{% endif %}
         </div>
       </details>

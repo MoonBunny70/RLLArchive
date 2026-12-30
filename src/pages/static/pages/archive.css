@@ -127,3 +127,7 @@
 @supports selector(:has(*)) {
   #rll .visual-choice:not(:has(input:checked)) .explanation {display:none}
 }
+
+#rll .friend-request {padding:16px;border-bottom:1px solid #94836e;background:#f1ede2;color:#272822;overflow-wrap:anywhere}
+#rll .friend-request button {padding:8px 12px;background:#26364b;color:white;margin:4px}
+#rll .friend-request button:last-child {background:#87382c}

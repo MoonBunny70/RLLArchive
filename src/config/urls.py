@@ -2,9 +2,14 @@ from django.contrib import admin
 from django.contrib.auth import views as auth
 from django.urls import path
 
-from pages import editor, notifications, views, collaboration as team
+from pages import friends, editor, notifications, views, collaboration as team
 
 urlpatterns = [
+    path("friends/", friends.friends, name="friends"),
+    path("friends/<int:pk>/", friends.profile, name="friend_profile"),
+    path("friends/<int:pk>/avatar/", friends.profile, {"avatar": True}, name="friend_avatar"),
+    path("friends/<int:pk>/decide/", friends.decide, name="friend_decide"),
+    path("archives/<int:pk>/members/<int:mid>/avatar/", editor.member_avatar, name="member_avatar"),
     path("admin/", admin.site.urls),
     path("", views.home, name="home"),
     path("register/", views.register, name="register"),
@@ -36,6 +41,7 @@ urlpatterns = [
     path("objects/<int:pk>/<str:kind>/<int:item_id>/edit/", editor.part_edit, name="part_edit"),
     path("objects/<int:pk>/<str:kind>/<int:item_id>/delete/", editor.part_delete, name="part_delete"),
     path("join/<str:token>/", team.join, name="join"),
+    path("invitation/<int:iid>/", team.decide_invite, name="personal_invite"),
     path("invitation/", team.landing, name="accept_invite"),
     path("archives/<int:pk>/invite/", team.invitations, name="invitations"),
     path("archives/<int:pk>/invite/<int:iid>/cancel/", team.cancel_invite, name="cancel_invite"),

@@ -17,15 +17,15 @@ def chunks(stream, remaining):
             if not data:
                 break
             remaining -= len(data)
-        yield data
+            yield data
 
 
-def play(request, item):
-    mime = TYPES[item.media_type].get(Path(item.file.name).suffix[1:].lower())
+def play(request, field, kind):
+    mime = TYPES[kind].get(Path(field.name).suffix[1:].lower())
     if not mime:
         raise Http404
     try:
-        size = item.file.size
+        size = field.size
         start, end = 0, size - 1
         match = re.fullmatch(r"bytes=([0-9]{0,20})-([0-9]{0,20})", request.headers.get("Range", ""))
         if match:
@@ -38,7 +38,9 @@ def play(request, item):
                 start = max(0, size - int(last or 0))
             if start > end:
                 return HttpResponse(status=416, headers={"Content-Range": f"bytes */{size}"})
-        stream = item.file.open("rb")
+        if not size:
+            raise Http404
+        stream = field.open("rb")
     except (ValueError, FileNotFoundError):
         raise Http404
     stream.seek(start)

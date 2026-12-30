@@ -1,3 +1,4 @@
+from datetime import timedelta
 from hashlib import sha256
 from smtplib import SMTPException
 
@@ -18,6 +19,7 @@ from . import workflow as wf
 from .editor import access, editor, payload, protected
 from .editor_forms import GuestForm, InvitationForm, InviteProposalForm, ProposalForm
 from .views import private_file
+from .playback import play
 
 
 def current(request, pk):
@@ -37,23 +39,25 @@ def invitations(request, pk):
     now = timezone.now()
     rows = Invitation.objects.filter(archive=archive)
     rows.filter(status="pending", expires_at__lte=now).update(status="expired", decided_at=now)
-    url = ""
+    link = None
     form = InvitationForm(payload(request), archive=archive)
     if form.is_valid():
         try:
             with transaction.atomic():
-                link = wf.issue(request, archive, **form.cleaned_data)
+                url = wf.issue(request, archive, **form.cleaned_data)
         except (ValidationError, SMTPException, OSError) as exc:
             form.add_error(None, error_text(exc))
         else:
-            if form.cleaned_data["email"]:
-                messages.success(request, "Письмо передано почтовому серверу.")
+            if form.cleaned_data.get("link"):
+                link = url
+            else:
+                messages.success(request, "Приглашение отправлено.")
                 return redirect("invitations", pk)
-            url = link
-            form = InvitationForm(archive=archive)
+    history = request.method == "GET" and request.GET.get("tab") == "history"
     return render(request, "pages/invitations.html", {
-        "title": "Приглашения", "archive": archive, "form": form, "link": url,
-        "rows": rows.select_related("recipient").order_by("-pk"),
+        "title": "Приглашения", "archive": archive, "form": form,
+        "history": history, "link": link,
+        "rows": rows.select_related("recipient", "guest").order_by("-pk") if history else [],
     })
 
 
@@ -66,7 +70,7 @@ def cancel_invite(request, pk, iid):
     item.decided_at = timezone.now()
     item.save()
     wf.audit(request.person, archive, "Отмена приглашения", item)
-    return redirect("invitations", pk)
+    return redirect(reverse("invitations", args=[pk]) + "?tab=history")
 
 
 @never_cache
@@ -88,9 +92,10 @@ def landing(request):
 
 
 @protected
-def decide_invite(request):
-    digest = request.session["joining"]
-    invites = Invitation.objects.filter(token_hash=digest, archive__status="active",
+def decide_invite(request, iid=None):
+    target = (dict(pk=iid, recipient=request.person, email="") if iid is not None
+              else dict(token_hash=request.session["joining"]))
+    invites = Invitation.objects.filter(**target, archive__status="active",
                                          status="pending", expires_at__gt=timezone.now())
     item = get_object_or_404(invites)
     if request.method == "POST":
@@ -113,7 +118,7 @@ def decide_invite(request):
                     wf.accept(item, person)
             except ValidationError as exc:
                 messages.error(request, error_text(exc))
-                return redirect("accept_invite")
+                return redirect(request.path)
             item.status = "accepted"
         elif action == "decline":
             item.status = "declined"
@@ -123,7 +128,8 @@ def decide_invite(request):
         item.recipient = person
         item.decided_at = timezone.now()
         item.save()
-        request.session.pop("joining", None)
+        if iid is None:
+            request.session.pop("joining", None)
         messages.success(request, item.get_status_display())
         return redirect("archive")
     return render(request, "pages/join.html", {"title": "Приглашение", "item": item})
@@ -177,10 +183,10 @@ def requests_page(request, pk):
         row.participant_names = ", ".join(names.get(pid, "—") for pid in row.proposal.get("participants", []))
         row.link_names = ", ".join(links.get(i, "—") for i in row.proposal.get("related_objects", []))
     return render(request, "pages/requests.html", {
-        "title": "Запросы и разрешения", "me": me, "manager": wf.manages(me),
+        "title": "Журнал действий", "me": me, "manager": wf.manages(me),
         "rows": rows,
-        "events": AuditLog.objects.filter(archive=me.archive).select_related("actor", "subject").order_by("-pk")[:60]
-        if me.can_write else [],
+        "events": AuditLog.objects.filter(archive=me.archive, created_at__gte=timezone.now() - timedelta(days=7))
+        .filter(**({} if me.can_write else {"actor": request.person})).select_related("actor", "subject").order_by("-pk"),
         "drafts": Object.objects.filter(archive=me.archive, open_proposals=True, status="draft")
         .exclude(author=request.person) if not me.can_write else [],
         "grants": me.grants.filter(revoked_at=None),
@@ -215,7 +221,7 @@ def propose(request, pk, action, target_id=None):
                     if action == "guest":
                         Membership.objects.create(archive=me.archive, subject=form.save())
                     else:
-                        wf.issue(request, me.archive, "observer", email=form.cleaned_data["email"])
+                        wf.issue(request, me.archive, "observer", **form.cleaned_data)
             except (ValidationError, OSError, SMTPException) as exc:
                 form.add_error(None, error_text(exc))
             else:
@@ -288,4 +294,7 @@ def attachment(request, pk, aid):
         raise PermissionDenied
     if item.media_id and (item.media.object.archive_id != pk or item.media.object_id != item.request.target_id):
         raise Http404
-    return private_file(item.media.file if item.media_id else item.temporary, item.kind in ("cover", "image"))
+    field = item.media.file if item.media_id else item.temporary
+    if request.GET.get("play") == "1" and item.kind in ("audio", "video"):
+        return play(request, field, item.kind)
+    return private_file(field, item.kind in ("cover", "image"))

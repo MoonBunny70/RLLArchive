@@ -1,49 +1,38 @@
 {% extends 'pages/stationery.html' %}
+{% load static %}
 {% block document %}
 <div class="doc">
-  <a class="mono" href="{% url 'archive' %}">← Архивы</a>
-  <h2>{{ archive.title }}</h2>
-  <div class="note">Наблюдатели читают досье и могут отправлять запросы. Держатели редактируют черновики и рассматривают запросы. Старший держатель дополнительно управляет архивом и доступом.</div>
-  {% for m in people %}
-    <div class="line">
-      <small>{{ m.subject.personal_number }} · {{ m.get_status_display }}</small>
-      <strong>{{ m.subject.first_name }} {{ m.subject.last_name }}</strong> · {{ m.get_role_display }}
-      {% if m.role != 'senior' %}
-        <form class="tools" method="post" action="{% url 'member_change' archive.pk m.pk %}">{% csrf_token %}
-          {% if m.subject.user_id %}
-            {% if m.role == 'junior' %}<button class="action" name="action" value="observer">Сделать наблюдателем</button>
-            {% else %}<button class="action" name="action" value="junior">Сделать младшим держателем</button>{% endif %}
-            {% if m.status == 'active' %}<button class="action" name="action" value="suspended">Приостановить доступ</button>
-            {% else %}<button class="action" name="action" value="active">Вернуть доступ</button>{% endif %}
-          {% else %}<span class="hint">Без аккаунта</span>{% endif %}
-          <button class="danger" name="action" value="ended">Исключить из архива</button>
-        </form>
-        {% if m.subject.user_id and m.status == 'active' %}
-          <details><summary>Передать управление</summary>
-            <form method="post" action="{% url 'member_change' archive.pk m.pk %}">{% csrf_token %}
-              <label>Вы станете младшим держателем. Введите свой пароль для подтверждения.
-                <input type="password" name="password" required autocomplete="current-password">
-              </label>
-              <button class="action go" name="action" value="transfer">Передать права</button>
-            </form>
-          </details>
-        {% endif %}
-      {% endif %}
-    </div>
-  {% endfor %}
-  <div class="tools">
-    <a class="action go" href="{% url 'invitations' archive.pk %}">Пригласить участника</a>
-    <a class="action" href="{% url 'permissions' archive.pk %}">Постоянные разрешения</a>
-    <a class="action" href="{% url 'requests' archive.pk %}">Запросы</a>
-  </div>
-  <section class="block">
-    <h3>Добавить субъекта без аккаунта</h3>
-    <p class="hint">Его можно указать в событии. Войти на сайт он не сможет.</p>
-    <form method="post" class="edit">{% csrf_token %}
-      <input type="hidden" name="mode" value="guest">
-      {% include 'pages/fields.html' with form=guest_form %}
-      <button class="action go">Создать субъекта</button>
-    </form>
-  </section>
-</div>
-{% endblock %}
+<a class="mono" href="{% url 'archive' %}">← Архивы</a>
+<h2>Участники · {{ archive.title }}</h2>
+{% include 'pages/roles.html' %}
+<h3>Список участников</h3>
+<a class="add-row" href="{% url 'invitations' archive.pk %}">＋ Добавить участника</a>
+<details {% if guest_form.errors %}open{% endif %}><summary class="add-row">＋ Создать участника без аккаунта</summary>
+<form method="post" class="edit">{% csrf_token %}{% include 'pages/fields.html' with form=guest_form %}<button class="action go">Создать участника</button></form></details>
+{% for m in people %}
+<article class="roster">
+<div class="badge-photo"><img alt="" src="{% if m.subject.avatar %}{% url 'member_avatar' archive.pk m.pk %}{% else %}{% static 'pages/RLL-LOGO-1.png' %}{% endif %}">{{ m.archive_number }}</div>
+<div><strong>{{ m.subject.first_name }} {{ m.subject.last_name }}</strong>
+<div class="{{ m.role }}">{{ m.get_role_display }}</div>
+{% if not m.subject.user_id %}<small>Без аккаунта</small>{% endif %}
+{% if m.status != 'active' %}<small>Доступ приостановлен</small>{% endif %}</div>
+{% if m.role != 'senior' %}
+<details class="gear"><summary aria-label="Настройки участника {{ m.archive_number }}">⚙</summary>
+{% url 'member_change' archive.pk m.pk as change %}
+<form method="post" action="{{ change }}">{% csrf_token %}
+{% if m.subject.user_id %}
+{% if m.role == 'junior' %}<button name="action" value="observer" title="Оставить чтение досье и отправку запросов">Сделать наблюдателем</button>
+{% else %}<button name="action" value="junior" title="Разрешить редактировать черновики и рассматривать запросы">Сделать младшим держателем</button>{% endif %}
+{% if m.status == 'active' %}<button name="action" value="suspended" title="Временно закрыть доступ, сохранив членство">Приостановить доступ</button>
+{% else %}<button name="action" value="active" title="Снова открыть архив с текущей ролью">Вернуть доступ</button>{% endif %}
+{% endif %}
+</form>
+{% if m.subject.user_id and m.status == 'active' %}
+<details><summary title="Участник станет старшим держателем, вы — младшим">Передать управление архивом</summary>
+<form method="post" action="{{ change }}">{% csrf_token %}<label>Вы станете младшим держателем. Введите свой пароль<input type="password" name="password" required autocomplete="current-password"></label><button name="action" value="transfer">Подтвердить передачу</button></form></details>
+{% endif %}
+<form method="post" action="{{ change }}">{% csrf_token %}<button class="danger" name="action" value="ended" title="Завершить членство и отозвать доступ к архиву">Исключить из архива</button></form>
+</details>{% endif %}
+</article>
+{% endfor %}
+</div>{% endblock %}

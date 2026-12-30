@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title|default:"Вход" }} — RLL Archive</title>
-  <link rel="stylesheet" href="{% static 'pages/archive.css' %}?v=2">
+  <link rel="stylesheet" href="{% static 'pages/archive.css' %}?v=5">
   {% page_icon request.resolver_match.url_name as icon %}
   <link rel="icon" type="image/svg+xml" href="{% static icon %}">
   <script defer src="{% static 'pages/menu.js' %}"></script>
@@ -54,6 +54,7 @@
     <a href="{% url 'profile' %}">Профиль субъекта</a>
     <a href="{% url 'archive' %}">Архив объектов</a>
     <a href="{% url 'notifications' %}">Уведомления</a>
+    <a href="{% url 'friends' %}">Друзья</a>
     <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Выйти</button></form>
   {% else %}
     <a href="{% url 'register' %}">Регистрация</a>

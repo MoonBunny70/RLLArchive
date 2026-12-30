@@ -96,6 +96,21 @@ class ArchiveFlow(TestCase):
         Membership.objects.filter(subject=self.owner).update(status="suspended")
         self.assertEqual(self.client.get(path).status_code, 404)
 
+    def test_large_playback(self):
+        self.client.force_login(self.user)
+        data = bytes(range(256)) * 823
+        for kind, filename, mime in (("audio", "song.mp3", "audio/mpeg"), ("video", "clip.mp4", "video/mp4")):
+            item = Media.objects.create(object=self.draft, media_type=kind,
+                                        file=SimpleUploadedFile(filename, data))
+            path = reverse("media", args=[item.pk]) + "?play=1"
+            for header, expected in [("", data), ("bytes=512-150000", data[512:150001]),
+                                     ("bytes=65535-", data[65535:]), ("bytes=-80000", data[-80000:])]:
+                response = self.client.get(path, HTTP_RANGE=header)
+                self.assertEqual(response.status_code, 206 if header else 200)
+                self.assertEqual(response["Content-Type"], mime)
+                self.assertEqual(int(response["Content-Length"]), len(expected))
+                self.assertEqual(b"".join(response.streaming_content), expected)
+
     def test_guest(self):
         page = self.client.get("/")
         self.assertContains(page, "RLL-LOGO-1.png")

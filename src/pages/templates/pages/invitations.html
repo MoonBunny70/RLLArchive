@@ -1,26 +1,37 @@
 {% extends 'pages/stationery.html' %}
 {% block document %}
 <div class="doc">
-  <a class="mono" href="{% url 'members' archive.pk %}">← Участники и права</a>
-  <h2>Приглашения · {{ archive.title }}</h2>
-  {% if link %}
-    <div class="note"><label>Скопируйте приватную ссылку сейчас. Повторно она не показывается.
-      <input readonly value="{{ link }}" id="invite-link"></label>
-      <button type="button" class="action" id="copy-invite">Скопировать</button>
-    </div>
-  {% endif %}
-  <p>Без привязки к логину ссылкой сможет воспользоваться первый получатель. Для почтового приглашения нужен аккаунт с указанным адресом.</p>
-  <form method="post" class="edit">{% csrf_token %}
-    {% include 'pages/fields.html' %}
-    <button class="action go">Создать приглашение</button>
-  </form>
-  <h3>История приглашений</h3>
-  {% for item in rows %}
-    <div class="line"><small>№ {{ item.pk }} · {{ item.get_status_display }} · {{ item.get_role_display }}</small>
-      {{ item.email|default:"Ссылка" }} {% if item.recipient %} · {{ item.recipient.personal_number }}{% endif %}
-      · Срок до {{ item.expires_at|date:"d.m.Y H:i" }}
-      {% if item.status == 'pending' %}<form method="post" action="{% url 'cancel_invite' archive.pk item.pk %}">{% csrf_token %}<button class="danger">Отменить приглашение</button></form>{% endif %}
-    </div>
-  {% empty %}<p>Приглашений пока нет.</p>{% endfor %}
+<a class="mono" href="{% url 'members' archive.pk %}">← Участники</a>
+<h2>Приглашения · {{ archive.title }}</h2>
+<div class="tabs"><a {% if not history %}aria-current="page"{% endif %} href="?tab=create">Создать</a><a {% if history %}aria-current="page"{% endif %} href="?tab=history">История</a></div>
+{% if history %}
+{% for item in rows %}
+<article class="record">
+  <b>Приглашение № {{ forloop.revcounter }}</b>
+  <strong class="stamp-state {{ item.status }}">{% if item.status == 'declined' %}Отказано{% elif item.status == 'expired' %}Время истекло{% elif item.status == 'pending' %}В процессе ожидания{% else %}{{ item.get_status_display }}{% endif %}</strong>
+  <b class="{{ item.role }}">{{ item.get_role_display }}</b>
+  <span>Номер субъекта · {% firstof item.guest.personal_number item.recipient.personal_number "Не указан" %}</span>
+  <span>Срок · {{ item.created_at|date:"d.m.Y H:i" }} — {{ item.expires_at|date:"d.m.Y H:i" }}</span>
+  {% if item.status == 'pending' %}<form method="post" action="{% url 'cancel_invite' archive.pk item.pk %}">{% csrf_token %}<button class="danger">Отменить приглашение</button></form>{% endif %}
+</article>
+{% empty %}<p>Приглашений пока нет.</p>{% endfor %}
+{% elif link %}
+<div class="note">Одноразовая ссылка готова. Скопируйте её сейчас и передайте лично. В истории можно отменить приглашение.</div>
+<input aria-label="Пригласительная ссылка" readonly id="invite-link" value="{{ link }}">
+<button type="button" class="action go" id="copy-invite">Скопировать ссылку</button>
+{% else %}
+<form method="post" class="edit" id="invite-form">{% csrf_token %}
+{{ form.non_field_errors }}
+<h3>Как отправить</h3>{{ form.method }}{{ form.method.errors }}
+<div class="field" id="number-box">{{ form.personal_number.label_tag }}{{ form.personal_number }}{{ form.personal_number.errors }}<div class="hint">Уведомление придёт в колокольчик зарегистрированного субъекта.</div></div>
+<h3>Роль</h3>{% include 'pages/roles.html' %}
+<div class="role-options">{% for value,label in form.role.field.choices %}<label class="{{ value }}"><input type="radio" name="role" value="{{ value }}" required {% if form.role.value == value %}checked{% endif %}> {{ label }}</label>{% endfor %}</div>{{ form.role.errors }}
+<h3>{{ form.days.label_tag }}</h3>{{ form.days }}{{ form.days.errors }}
+<div class="note"><label>{{ form.bind_guest }} {{ form.bind_guest.label }}</label>
+<p>Субъект без аккаунта — человек, который участвовал в событии, но ещё не зарегистрировался на сайте. Если он присоединяется к архиву, выберите его прежнее досье. В событиях архива за ним сохранится номер, который присвоили создатели. Личный номер профиля останется прежним.</p>
+<div id="guest-box">{{ form.guest }}{{ form.guest.errors }}</div></div>
+<button class="action go" id="send-invite">Отправить приглашение</button>
+</form>
+{% endif %}
 </div>
 {% endblock %}

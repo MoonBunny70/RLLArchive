@@ -7,7 +7,7 @@
   <p>{{ item.sender.first_name }} приглашает вас в архив. Срок действия до {{ item.expires_at|date:"d.m.Y H:i" }}.</p>
   <form method="post">{% csrf_token %}<input type="hidden" name="invitation" value="{{ item.pk }}">
     {% if item.guest %}
-      <div class="note">В этом архиве вы займёте место субъекта {{ item.guest.personal_number }} ({{ item.guest.first_name }} {{ item.guest.last_name }}) в связанных событиях. Ваш личный номер останется прежним.</div>
+      <div class="note">В этом архиве вы займёте место субъекта {{ item.guest.personal_number }} ({{ item.guest.first_name }} {{ item.guest.last_name }}) в связанных событиях. В архиве сохранится номер этого субъекта. Номер вашего профиля не изменится.</div>
       <label><input type="checkbox" name="confirm_guest" required> Подтверждаю, что это я</label>
       <label>Текущий пароль<input type="password" name="password" autocomplete="current-password" required></label>
     {% endif %}

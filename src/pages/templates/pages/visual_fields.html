@@ -20,6 +20,9 @@
           <div class="hint">{{ item.description|truncatechars:130 }}</div>
         </div>
       </div>
+      {% if item.media_id and item.media.media_type != 'image' %}
+        {% include 'pages/media.html' with item=item.media %}
+      {% endif %}
       <div class="explanation">{{ note.label_tag }} {{ note }} {{ note.errors }}</div>
     </div>
   {% empty %}<div class="hint">Сначала добавьте артефакты. Для медиа создайте связанный с файлом артефакт.</div>{% endfor %}

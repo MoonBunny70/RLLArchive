@@ -1,7 +1,7 @@
 {% extends 'pages/stationery.html' %}
 {% block document %}
 <div class="doc">
-  <a class="mono" href="{% url 'requests' me.archive_id %}">← Запросы</a>
+  <a class="mono" href="{% url 'requests' me.archive_id %}">← Журнал действий</a>
   <h2>Разрешения · {{ me.archive.title }}</h2>
   {% if me.role == 'senior' %}
     <h3>Управление разрешениями</h3>

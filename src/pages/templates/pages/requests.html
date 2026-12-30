@@ -2,13 +2,17 @@
 {% block document %}
 <div class="doc">
   <a class="mono" href="{% url 'archive' %}">← Архивы</a>
-  <h2>Запросы · {{ me.archive.title }}</h2>
-  {% for grant in grants %}<div class="note">Разрешено постоянно · {{ grant.get_action_display }}</div>{% endfor %}
+  <h2>Журнал действий · {{ me.archive.title }}</h2>
+  <div class="mono">Последние 7 дней{% if not me.can_write %} · Только ваши действия{% endif %}</div>
+  {% for log in events %}<article class="record">
+    <small>{{ log.created_at|date:"d.m.Y H:i" }} · {{ log.actor.personal_number }}</small>
+    <strong>{{ log.event }}</strong>{% if log.subject %}{{ log.subject.personal_number }}{% endif %}
+  </article>{% empty %}<p>За неделю записей нет.</p>{% endfor %}
+  <details id="reviews"><summary class="add-row">Запросы участников</summary>
   <div class="tools">
-    {% if manager %}<a class="action" href="{% url 'permissions' me.archive_id %}">Постоянные разрешения</a>{% endif %}
     {% if not me.can_write %}<a class="action" href="{% url 'propose' me.archive_id 'draft' %}">Создать черновик</a>{% endif %}
     <a class="action" href="{% url 'propose' me.archive_id 'guest' %}">Добавить субъекта</a>
-    <a class="action" href="{% url 'propose' me.archive_id 'invite' %}">Пригласить наблюдателя</a>
+    <a class="action" href="{% url 'propose' me.archive_id 'invite' %}">Приглашения по номеру</a>
   </div>
   {% for draft in drafts %}
     <div class="line"><a href="{% url 'propose_edit' me.archive_id 'edit' draft.pk %}">Предложить правку · {{ draft.title }} →</a></div>
@@ -27,14 +31,15 @@
             Связанные досье · {{ row.link_names|default:"—" }}<br>
             Предложения наблюдателей · {{ d.open_proposals|yesno:"Да,Нет" }}
             {% if d.remove_photo %}<br>Убрать обложку{% endif %}
-          {% elif d.email %}{{ d.email }}{% else %}{{ d.first_name }} {{ d.last_name }} · {{ d.gender }}{% endif %}
+          {% elif d.number %}{{ d.number }}{% elif d.email %}{{ d.email }}{% else %}{{ d.first_name }} {{ d.last_name }} · {{ d.gender }}{% endif %}
         </div>
       {% endwith %}
       {% if row.status == 'pending' %}
         {% for file in row.attachments.all %}
           {% url 'attachment' me.archive_id file.pk as path %}
           {% if file.kind == 'image' or file.kind == 'cover' %}<button type="button" class="preview"><img src="{{ path }}" alt="Вложение {{ forloop.counter }}">{% if file.kind == 'cover' %}Фото объекта{% elif file.media_id %}{{ file.media.personal_number }}{% else %}Новая фотография{% endif %}</button>
-          {% else %}<a href="{{ path }}">Вложение {{ forloop.counter }} ↗</a>{% endif %}
+          {% else %}{% include 'pages/player.html' with source=path kind=file.kind %}
+          <a download href="{{ path }}">Вложение {{ forloop.counter }} ↓</a>{% endif %}
         {% endfor %}
         <form method="post" action="{% url 'decide' me.archive_id row.pk %}">{% csrf_token %}
           {% if me.subject_id == row.author_id %}
@@ -55,8 +60,6 @@
       {% endif %}
     </section>
   {% empty %}<p>Запросов пока нет.</p>{% endfor %}
-  {% if events %}<details><summary>Журнал действий</summary>
-    {% for log in events %}<div class="line">{{ log.created_at|date:"d.m.Y H:i" }} · {{ log.actor.personal_number }} · {{ log.event }} № {{ log.entity_id }} {% if log.subject %} · {{ log.subject.personal_number }}{% endif %}</div>{% endfor %}
-  </details>{% endif %}
+  </details>
 </div>
 {% endblock %}

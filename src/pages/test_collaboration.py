@@ -45,13 +45,12 @@ class CollaborationTests(TestCase):
         return result
 
     def invite(self, **params):
-        response = self.client.post(reverse("invitations", args=[self.a]),
-                                    dict(method="link", role="observer", days=3, **params))
-        self.assertContains(response, "Скопировать")
-        return urlsplit(response.context["link"]).path
+        self.send("invitations", self.a, method="email", role="observer", days=3,
+                  email=params.pop("email", self.reader.user.email), **params)
+        return urlsplit(mail.outbox[-1].body.splitlines()[-1]).path
 
     def test_invite(self):
-        path = self.invite(username="reader")
+        path = self.invite()
         self.assertNotIn(path.split("/")[-2], Invitation.objects.get().token_hash)
         self.client.logout()
         self.assertContains(self.client.get(path, follow=True), "Войдите")
@@ -63,6 +62,130 @@ class CollaborationTests(TestCase):
         self.assertEqual(Invitation.objects.get().status, "accepted")
         self.assertEqual(self.client.get(path).status_code, 404)
         self.assertEqual(Membership.objects.get(subject=self.reader).role, "observer")
+
+    def test_friend_lifecycle(self):
+        from .models import Friendship
+        path = reverse("friends")
+        self.assertContains(self.client.get("/"), "Поиск по личному номеру")
+        self.assertContains(self.client.get(path, {"number": self.reader.personal_number}), "Добавить в друзья")
+        self.send("friends", action="add", number=self.reader.personal_number)
+        relation = Friendship.objects.get()
+        profile = reverse("friend_profile", args=[relation.pk])
+        self.assertEqual(self.client.get(profile).status_code, 404)
+        decision = reverse("friend_decide", args=[relation.pk])
+        self.assertEqual(self.client.post(decision, {"action": "accept"}).status_code, 404)
+        self.client.force_login(self.reader.user)
+        self.send("friends", action="add", number=self.owner.personal_number)
+        self.assertEqual(Friendship.objects.count(), 1)
+        self.assertContains(self.client.get(reverse("notifications"), {"preview": 1}), decision)
+        self.assertEqual(self.client.get(reverse("notification_count")).json()["unread"], 1)
+        self.send("friend_decide", relation.pk, action="accept")
+        self.assertContains(self.client.get(path), profile)
+        self.assertNotContains(self.client.get(profile), self.owner.user.email)
+        self.client.force_login(self.owner.user)
+        self.assertContains(self.client.get(profile), self.reader.personal_number)
+        self.send("friends", action="remove", id=relation.pk)
+        self.assertEqual(self.client.get(profile).status_code, 404)
+        self.assertFalse(Friendship.objects.exists())
+
+    def test_link_history(self):
+        url = reverse("invitations", args=[self.a])
+        data = dict(method="link", role="junior", days=14)
+        self.assertNotContains(self.client.get(url), 'name="email"')
+        for change in (dict(days=4), dict(role="senior"), dict(bind_guest="on")):
+            self.client.post(url, {**data, **change})
+        self.assertFalse(Invitation.objects.exists())
+        self.invite()
+        other = create_archive(title="Другой", description="", created_by=self.owner)
+        self.client.post(reverse("invitations", args=[other.pk]), data)
+        result = self.client.post(url, data)
+        link = result.context["link"]
+        self.assertContains(result, link)
+        history = self.client.get(url, {"tab": "history"})
+        self.assertContains(history, "Приглашение № 2")
+        self.assertNotContains(history, "Приглашение № 3")
+        self.assertNotContains(history, link)
+        self.client.force_login(self.reader.user)
+        path = urlsplit(link).path
+        self.client.get(path, follow=True)
+        self.send("accept_invite", invitation=Invitation.objects.latest("pk").pk, action="accept")
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertEqual(Membership.objects.get(subject=self.reader).role, "junior")
+
+    def test_log_and_members(self):
+        self.enroll()
+        self.client.force_login(self.owner.user)
+        self.send("member_change", self.a, self.jr.pk, action="suspended")
+        page = self.client.get(reverse("members", args=[self.a]))
+        self.assertContains(page, "Вернуть доступ")
+        self.assertNotContains(page, "Постоянные разрешения")
+        AuditLog.objects.update(created_at=timezone.now() - timedelta(days=8))
+        self.send("member_change", self.a, self.jr.pk, action="active")
+        page = self.client.get(reverse("requests", args=[self.a]))
+        self.assertEqual(len(page.context["events"]), 1)
+
+    def test_smtp_setup(self):
+        from pathlib import Path
+        from unittest.mock import patch
+        from dotenv import dotenv_values
+        from django.core.management.base import CommandError
+        from smtplib import SMTPAuthenticationError
+        with tempfile.TemporaryDirectory() as folder, self.settings(
+            BASE_DIR=Path(folder) / "src", ALLOWED_HOSTS=["localhost"]
+        ), patch("archive.management.commands.setup_smtp.EmailBackend") as backend, patch(
+            "archive.management.commands.setup_smtp.getpass", return_value="example-only"
+        ):
+            env = Path(folder) / ".env"
+            env.write_text("OTHER=keep\n", encoding="utf-8")
+            values = ["one@example.org", "smtp.example.org", "465", "", ""]
+            backend.return_value.__enter__.side_effect = SMTPAuthenticationError(535, b"failed")
+            with patch("builtins.input", side_effect=values), self.assertRaises(CommandError):
+                call_command("setup_smtp")
+            self.assertEqual(dict(dotenv_values(env)), {"OTHER": "keep"})
+            backend.return_value.__enter__.side_effect = None
+            with patch("builtins.input", side_effect=values):
+                call_command("setup_smtp")
+            backend.return_value.send_messages.assert_not_called()
+            self.assertEqual(dotenv_values(env)["EMAIL_USE_SSL"], "True")
+            self.assertEqual(dotenv_values(env)["OTHER"], "keep")
+            values[2] = "587"
+            with patch("builtins.input", side_effect=values):
+                call_command("setup_smtp", test=True)
+            backend.return_value.send_messages.assert_called_once()
+            self.assertEqual(dotenv_values(env)["EMAIL_USE_TLS"], "True")
+
+    def test_number_only(self):
+        data = dict(role="observer", days=3, personal_number=self.reader.personal_number.lower())
+        for method in ["number", "email", "link"]:
+            self.client.post(reverse("invitations", args=[self.a]), dict(data, method=method, email="a@example.org"))
+        self.assertFalse(Invitation.objects.exists())
+        self.send("invitations", self.a, method="number", **data)
+        invitation = Invitation.objects.get()
+        self.assertEqual(invitation.recipient, self.reader)
+        self.assertFalse(mail.outbox)
+        path = reverse("personal_invite", args=[invitation.pk])
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.client.force_login(self.reader.user)
+        self.assertContains(self.client.get(reverse("notifications")), path)
+        self.assertEqual(self.client.get(reverse("notification_count")).json()["unread"], 1)
+        self.send("personal_invite", invitation.pk, invitation=invitation.pk, action="accept")
+        self.assertEqual(self.client.get(reverse("notification_count")).json()["unread"], 0)
+
+    def test_observer_invites_by_number_after_approval(self):
+        self.enroll()
+        target = Subject.objects.create(user=User.objects.create_user(username="target"),
+                                        gender="W", first_name="А", last_name="К")
+        self.send("propose", self.a, "invite", method="number", personal_number=target.personal_number)
+        self.assertFalse(Invitation.objects.exists())
+        req = ApprovalRequest.objects.get()
+        self.client.force_login(self.owner.user)
+        self.send("decide", self.a, req.pk, action="approve")
+        item = Invitation.objects.get(recipient=target)
+        self.client.force_login(target.user)
+        self.send("personal_invite", item.pk, invitation=item.pk, action="decline")
+        self.assertFalse(Membership.objects.filter(subject=target).exists())
+        self.assertEqual(self.client.get(reverse("personal_invite", args=[item.pk])).status_code, 404)
+        self.assertFalse(mail.outbox)
 
     def test_expired_cancel_decline(self):
         path = self.invite()
@@ -199,7 +322,7 @@ class CollaborationTests(TestCase):
         obj.participants.add(guest, self.owner)
         self.reader.user.set_password("Test-9002-VV")
         self.reader.user.save()
-        path = self.invite(username="reader", guest=guest.pk)
+        path = self.invite(guest=guest.pk)
         self.client.force_login(self.reader.user)
         self.assertContains(self.client.get(path, follow=True), "Подтверждаю")
         iid = Invitation.objects.get().pk
@@ -210,7 +333,7 @@ class CollaborationTests(TestCase):
         self.assertFalse(obj.participants.filter(pk=guest.pk).exists())
 
     def test_register_from_link(self):
-        path = self.invite()
+        path = self.invite(email="new@example.org")
         self.client.logout()
         self.client.get(path, follow=True)
         page = self.client.post("/register/", dict(username="newaccount", first_name="А", last_name="Б",

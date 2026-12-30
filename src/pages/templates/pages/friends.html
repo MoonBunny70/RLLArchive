@@ -1,0 +1,23 @@
+{% extends 'pages/stationery.html' %}
+{% load static %}
+{% block document %}
+<div class="doc">
+<h2>Друзья</h2>
+{% include 'pages/search.html' %}
+{% if number %}<div class="note">
+{% if found %}{{ found.personal_number }} · {{ found.first_name }} {{ found.last_name }}
+{% if existing %}{% if existing.accepted %} · Уже в друзьях{% elif existing.sender_id == me.pk %} · Заявка отправлена{% else %} · <a href="{% url 'notifications' %}">Ответить на заявку</a>{% endif %}
+{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="number" value="{{ found.personal_number }}"><button class="action go" name="action" value="add">Добавить в друзья</button></form>{% endif %}
+{% elif number == me.personal_number %}Это ваш номер.{% else %}Активный профиль не найден.{% endif %}</div>{% endif %}
+<h3>Контакты</h3>
+{% for row in rows %}
+<article class="roster">
+<div class="badge-photo"><img alt="" src="{% if row.accepted and row.other.avatar %}{% url 'friend_avatar' row.pk %}{% else %}{% static 'pages/RLL-LOGO-1.png' %}{% endif %}">{{ row.other.personal_number }}</div>
+<div><strong>{{ row.other.first_name }} {{ row.other.last_name }}</strong><br>
+{% if row.accepted %}<a href="{% url 'friend_profile' row.pk %}">Открыть досье →</a>
+{% elif row.sender_id == me.pk %}Ожидает ответа{% else %}<a href="{% url 'notifications' %}">Ответить на заявку →</a>{% endif %}</div>
+<form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ row.pk }}">
+{% if row.accepted %}<button class="danger" name="action" value="remove">Удалить</button>{% elif row.sender_id == me.pk %}<button name="action" value="cancel">Отозвать</button>{% endif %}</form>
+</article>
+{% empty %}<p>Список пока пуст. Найдите друга по личному номеру.</p>{% endfor %}
+</div>{% endblock %}

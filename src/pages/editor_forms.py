@@ -5,6 +5,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from accounts.models import Subject
+from .playback import TYPES
 from archive.models import Archive, Artifact, Media, Membership, Object, Transcript, Visualization
 
 
@@ -66,7 +67,8 @@ class GuestForm(forms.ModelForm):
 
 class PeopleField(forms.ModelMultipleChoiceField):
     def label_from_instance(self, obj):
-        return f"{obj.personal_number} · {obj.first_name} {obj.last_name}"
+        number = self.numbers.get(obj.pk, obj.personal_number)
+        return f"{number} · {obj.first_name} {obj.last_name}"
 
 
 class ObjectForm(forms.ModelForm):
@@ -100,6 +102,8 @@ class ObjectForm(forms.ModelForm):
                    status="active")
         if obj.pk:
             people |= Q(pk__in=obj.participants.values("pk"))
+        from .workflow import archive_numbers
+        self.fields["participants"].numbers = archive_numbers(obj.archive)
         self.fields["participants"].queryset = Subject.objects.filter(people).distinct()
         self.fields["related_objects"].queryset = Object.objects.filter(
             archive=obj.archive, status="registered").exclude(pk=obj.pk)
@@ -225,7 +229,7 @@ class MediaForm(forms.ModelForm):
         model = Media
         fields = ("media_type", "file")
         widgets = {"file": forms.FileInput}
-        help_texts = {"file": "До 50 МБ. Фото JPG, PNG, GIF, WebP. Аудио MP3, WAV, OGG, M4A. Видео MP4, WebM, MOV."}
+        help_texts = {"file": "До 50 МБ. Фото JPG, PNG, GIF, WebP. Аудио MP3, WAV, OGG, M4A, WebM, FLAC, AAC. Видео MP4, WebM, MOV, OGV. Воспроизведение зависит от кодека и браузера."}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -239,7 +243,7 @@ class MediaForm(forms.ModelForm):
             raise forms.ValidationError("Выберите файл.")
         kind = self.cleaned_data.get("media_type", self.instance.media_type)
         formats = {"image": {"jpg", "jpeg", "png", "gif", "webp"},
-                   "audio": {"wav", "mp3", "ogg", "m4a"}, "video": {"mp4", "webm", "mov"}}
+                   **TYPES}
         if upload.size > 50 * 1024**2 or Path(upload.name).suffix[1:].lower() not in formats.get(kind, set()):
             raise forms.ValidationError("Проверьте тип и размер файла.")
         if kind == "image":
@@ -247,41 +251,76 @@ class MediaForm(forms.ModelForm):
         return upload
 
 
-class InvitationForm(forms.Form):
-    role = forms.ChoiceField(label="Роль", choices=[
-        ("observer", "Наблюдатель"), ("junior", "Младший держатель")])
-    method = forms.ChoiceField(label="Способ отправки", choices=[("link", "Приватная ссылка"), ("email", "Email")])
-    email = forms.EmailField(required=False, label="Email получателя")
-    days = forms.IntegerField(label="Срок действия в днях", initial=7, min_value=1, max_value=30)
-    guest = forms.ModelChoiceField(label="Связать с субъектом без аккаунта", required=False,
-                                   queryset=Subject.objects.none(), empty_label="Новый участник")
-    username = forms.CharField(label="Логин получателя для адресной ссылки", max_length=150, required=False)
+class InviteProposalForm(forms.Form):
+    method = forms.ChoiceField(label="Как отправить", choices=[
+        ("number", "Номер субъекта"), ("link", "Ссылкой")],
+        widget=forms.RadioSelect, initial="number")
+    personal_number = forms.CharField(label="Личный номер субъекта", required=False, max_length=10,
+                                      widget=forms.TextInput(attrs={"placeholder": "M-001 или W-001"}))
+    email = forms.EmailField(required=False, label="Электронная почта получателя")
 
-    def __init__(self, *args, archive, **kwargs):
+    def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["guest"].queryset = Subject.objects.filter(
-            user=None, status="active", archive_memberships__archive=archive,
-            archive_memberships__status="active", archive_memberships__role="observer")
+        # Keep the existing mail endpoint for API clients, never render the address.
+        if self.is_bound and self.data.get("method") == "email":
+            self.fields["method"].choices = [("email", "Email")]
+        else:
+            self.fields.pop("email")
+        if type(self) is InviteProposalForm and "email" not in self.fields:
+            self.fields["method"].widget = forms.HiddenInput()
+            self.fields["method"].choices = [("number", "Номер субъекта")]
 
     def clean(self):
         data = super().clean()
         method = data.pop("method", None)
-        username = data.pop("username", "")
-        if method == "email" and not data.get("email"):
-            self.add_error("email", "Укажите адрес.")
-        if method == "link" and data.get("email"):
-            self.add_error("email", "Для отправки письма выберите Email.")
-        if username:
-            data["recipient"] = Subject.objects.filter(user__username=username, status="active").first()
-            if not data["recipient"]:
-                self.add_error("username", "Активный профиль не найден.")
-        if data.get("guest") and not (username or data.get("email")):
-            self.add_error("guest", "Для привязки нужен логин получателя или приглашение по почте.")
+        number = data.pop("personal_number", "").upper()
+        email = data.get("email")
+        if self.data.get("username") or (self.data.get("email") and method != "email") or (number and email):
+            raise forms.ValidationError("Выберите только один способ приглашения.")
+        if method == "number":
+            if not number or email:
+                self.add_error("personal_number", "Укажите только личный номер.")
+            else:
+                person = Subject.objects.filter(personal_number=number, status="active", user__is_active=True).first()
+                if not person:
+                    self.add_error("personal_number", "Активный профиль с этим номером не найден.")
+                else:
+                    data["recipient_id"] = person.pk
+                    data["number"] = person.personal_number
+        elif method == "link":
+            if number:
+                raise forms.ValidationError("Не указывайте номер при создании ссылки.")
+            data["link"] = True
+        elif method == "email" and (number or not email):
+            self.add_error("email", "Укажите только адрес электронной почты.")
         return data
 
 
-class InviteProposalForm(forms.Form):
-    email = forms.EmailField(label="Email нового наблюдателя")
+class InvitationForm(InviteProposalForm):
+    role = forms.ChoiceField(label="Роль", choices=[
+        ("observer", "Наблюдатель"), ("junior", "Младший держатель")])
+    days = forms.TypedChoiceField(label="Срок действия в днях", initial=7, coerce=int,
+        choices=[(n, str(n)) for n in (1, 2, 3, 7, 14)] + [(30, "Месяц (30 дней)")])
+    bind_guest = forms.BooleanField(required=False, label="Связать с субъектом без аккаунта")
+
+    def clean(self):
+        data = super().clean()
+        bind = data.pop("bind_guest", False)
+        if bind and not data.get("guest"):
+            self.add_error("guest", "Выберите участника архива.")
+        if data.get("guest") and not bind and self.data.get("method") != "email":
+            self.add_error("guest", "Подтвердите привязку участника.")
+        return data
+
+    guest = forms.ModelChoiceField(label="Связать с субъектом без аккаунта", required=False,
+                                   queryset=Subject.objects.none(), empty_label="Выберите участника")
+
+    def __init__(self, *args, archive, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["guest"].label_from_instance = lambda person: f"{person.personal_number} · {person.first_name} {person.last_name}"
+        self.fields["guest"].queryset = Subject.objects.filter(
+            user=None, status="active", archive_memberships__archive=archive,
+            archive_memberships__status="active", archive_memberships__role="observer")
 
 
 class ProposalForm(ObjectForm):

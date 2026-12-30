@@ -45,6 +45,18 @@ class WebEditorTests(TestCase):
                   participants=[self.author.pk])
         return Object.objects.get(archive=self.archive)
 
+    def test_media_editor_players(self):
+        obj = self.draft()
+        for kind, filename in (("audio", "sound.mp3"), ("video", "clip.mp4")):
+            data = b"sample" * 25000
+            self.send("part_new", obj.pk, "media", media_type=kind, file=SimpleUploadedFile(filename, data))
+            item = obj.media_files.get(media_type=kind)
+            path = reverse("media", args=[item.pk]) + "?play=1"
+            page = self.client.get(reverse("workspace", args=[obj.pk]))
+            self.assertContains(page, f"<{kind} controls")
+            self.assertContains(page, path)
+            self.assertEqual(b"".join(self.client.get(path).streaming_content), data)
+
     def test_profile(self):
         self.assertNotContains(self.client.get("/profile/edit/"), "errorlist")
         values = dict(first_name="Иван", last_name="К.", profile_status="я" * 200)
@@ -123,6 +135,29 @@ class WebEditorTests(TestCase):
         self.assertContains(page, "Новая запись")
         self.assertNotContains(page, "Свет на воде")
         self.assertContains(page, "Медиаматериалы")
+
+    def test_reuse_registered_number(self):
+        from archive.services import register_object
+        def register():
+            obj = Object.objects.create(archive=self.archive, author=self.author, title="Запись", description="Текст")
+            obj.participants.add(self.author, self.friend)
+            Transcript.objects.create(archive=self.archive, name="Диалог", content="Текст").related_objects.add(obj)
+            Visualization.objects.create(object=obj, text="Поляна")
+            return register_object(obj.pk)
+
+        first, middle, high = register(), register(), register()
+        self.send("object_delete", middle.pk)
+        self.assertEqual(register().personal_number, "RLL-002")
+        high.refresh_from_db()
+        self.assertEqual(high.personal_number, "RLL-003")
+        Object.objects.filter(pk=first.pk).update(status="archived")
+        self.assertEqual(register().personal_number, "RLL-001")
+        last = register()
+        self.assertEqual(last.personal_number, "RLL-004")
+        self.send("object_delete", last.pk)
+        self.archive.counter.refresh_from_db()
+        self.assertEqual(self.archive.counter.last_number, 3)
+        self.assertEqual(register().personal_number, "RLL-004")
 
     def test_reuse_first_free_number(self):
         obj = self.draft()

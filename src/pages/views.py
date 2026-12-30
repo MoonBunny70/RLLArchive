@@ -50,11 +50,11 @@ def visible_objects(user):
     ).select_related("archive", "author").order_by("-registered_at", "-pk")
 
 
-def subject_file(request, subject, object_id=None):
-    context = {"title": "Досье личности", "person": subject, "object_id": object_id, "age": None}
+def subject_file(request, subject, object_id=None, friendship=None):
+    context = {"title": "Досье личности", "person": subject, "object_id": object_id, "age": None, "friendship": friendship}
     if subject:
         context["signature"] = signature(f"subject-{subject.pk}")
-        if object_id is None:
+        if object_id is None and not friendship:
             context["private"] = subject
             context["memberships"] = memberships(request.user)
             birth = subject.birth_date
@@ -100,7 +100,13 @@ def archive(request):
 @login_required
 def detail(request, pk):
     obj = get_object_or_404(visible_objects(request.user), pk=pk)
+    numbers = wf.archive_numbers(obj.archive)
+    obj.author.archive_number = numbers.get(obj.author_id, obj.author.personal_number)
+    participants = list(obj.participants.all())
+    for person in participants:
+        person.archive_number = numbers.get(person.pk, person.personal_number)
     return render(request, "pages/detail.html", {
+        "participants": participants,
         "title": obj.personal_number, "obj": obj,
         "editable": obj.author.user_id == request.user.pk and memberships(request.user).filter(
             archive=obj.archive, role__in=["senior", "junior"]).exists(),
@@ -134,7 +140,7 @@ def avatar(request):
 def media(request, pk):
     item = get_object_or_404(Media, pk=pk, object__in=readable(request.user))
     if request.GET.get("play") == "1" and item.media_type in {"audio", "video"}:
-        return play(request, item)
+        return play(request, item.file, item.media_type)
     return private_file(item.file, item.media_type == Media.MediaType.IMAGE)
 
 
@@ -165,6 +171,7 @@ def person(request, pk, sid):
     subject = dossier_subject(request.user, pk, sid)
     if subject.user_id == request.user.pk:
         return redirect("profile")
+    subject.archive_number = wf.archive_numbers(Object.objects.get(pk=pk).archive).get(subject.pk)
     return subject_file(request, subject, pk)
 
 
@@ -180,6 +187,7 @@ def people(request, pk):
     from django.http import JsonResponse
     group = get_object_or_404(memberships(request.user), archive_id=pk)
     people = group.archive.archive_memberships.filter(status="active", subject__status="active").select_related("subject")
+    numbers = wf.archive_numbers(group.archive)
     return JsonResponse({"people": [{"id": m.subject_id,
-        "label": f"{m.subject.personal_number} · {m.subject.first_name} {m.subject.last_name}"}
+        "label": f"{numbers.get(m.subject_id, m.subject.personal_number)} · {m.subject.first_name} {m.subject.last_name}"}
         for m in people]})

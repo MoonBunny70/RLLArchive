@@ -1,0 +1,2 @@
+{% if kind == 'audio' %}<audio controls preload="none" src="{{ source }}?play=1"></audio>
+{% else %}<video controls playsinline preload="none" src="{{ source }}?play=1"></video>{% endif %}

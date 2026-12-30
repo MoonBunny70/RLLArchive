@@ -1,27 +1,68 @@
 (() => {
   for (const field of document.querySelectorAll('input[type="file"]')) {
-    const preview = document.createElement("img");
-    preview.className = "local-photo";
-    preview.alt = "Предпросмотр выбранной фотографии";
-    preview.hidden = true;
-    field.after(preview);
-    let url;
+    let preview, url;
     function update() {
+      preview?.remove();
       if (url) URL.revokeObjectURL(url);
-      preview.hidden = true;
-      preview.removeAttribute("src");
       const file = field.files[0];
-      if (!file || !/^image\/(jpeg|png|gif|webp)$/i.test(file.type)) return;
+      if (!file) return;
+      const kind = file.type.split("/")[0];
+      const isMedia = ["file", "attachment"].includes(field.name);
+      const select = field.form?.elements[field.name === "attachment" ? "kind" : "media_type"];
+      const type = /\.webm$/i.test(file.name) && select?.value === "audio" ? "audio" : kind;
+      if (type === "image" && /^image\/(jpeg|png|gif|webp)$/i.test(file.type)) {
+        preview = document.createElement("img");
+        preview.className = "local-photo";
+        preview.alt = "Предпросмотр выбранной фотографии";
+      } else if (isMedia && ["audio", "video"].includes(type)) {
+        preview = document.createElement(type);
+        preview.controls = true;
+        preview.playsInline = true;
+        preview.preload = "metadata";
+      } else return;
+      if (isMedia && select) select.value = type;
       url = URL.createObjectURL(file);
       preview.src = url;
-      preview.hidden = false;
+      field.after(preview);
     }
-    preview.addEventListener("error", () => { preview.hidden = true; });
     field.addEventListener("change", update);
     field.form?.addEventListener("reset", () => setTimeout(update, 0));
     window.addEventListener("pageshow", update);
   }
 
+  const invite = document.getElementById("invite-form");
+  if (invite) {
+    function chooseRecipient() {
+      const byNumber = invite.elements.method.value === "number";
+      const bind = invite.elements.bind_guest.checked;
+      for (const [name, id, visible] of [["personal_number", "number-box", byNumber], ["guest", "guest-box", bind]]) {
+        const input = invite.elements[name];
+        input.disabled = !visible;
+        input.required = visible;
+        document.getElementById(id).hidden = !visible;
+      }
+      document.getElementById("send-invite").textContent = byNumber ? "Отправить приглашение" : "Создать ссылку";
+    }
+    invite.addEventListener("change", chooseRecipient);
+    window.addEventListener("pageshow", chooseRecipient);
+    chooseRecipient();
+  }
+  document.getElementById("copy-invite")?.addEventListener("click", async event => {
+    const button = event.currentTarget;
+    const input = document.getElementById("invite-link");
+    input.select();
+    try {
+      await navigator.clipboard.writeText(input.value);
+      button.textContent = "Ссылка скопирована";
+    } catch {
+      button.textContent = "Скопируйте выделенную ссылку вручную";
+    }
+  });
+  const reviews = document.querySelector("#reviews");
+  if (reviews && location.hash.startsWith("#request-")) {
+    reviews.open = true;
+    document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }
   const workspace = document.querySelector("[data-workspace]");
   if (!workspace) return;
   const notice = document.querySelector("main > .notice");

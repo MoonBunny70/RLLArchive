@@ -62,7 +62,7 @@
     <section><strong>Рекомендации исследователя:</strong> {{ obj.recommendations|default:"Нет рекомендаций"|linebreaksbr }}</section>
     <section class="attachments">
       <h2>Прилагаемые файлы</h2>
-      <div><strong>Субъекты</strong><div>{% for person in obj.participants.all %}{% include 'pages/person_link.html' with p=person %}{% empty %}Нет сведений{% endfor %}</div></div>
+      <div><strong>Субъекты</strong><div>{% for person in participants %}{% include 'pages/person_link.html' with p=person %}{% empty %}Нет сведений{% endfor %}</div></div>
       <div><strong>Связанные объекты</strong><div>{% for link in links %}<a href="{% url 'detail' link.pk %}">{{ link.personal_number }} ({{ link.title }}) ↗</a>{% empty %}Нет связанных объектов{% endfor %}</div></div>
     </section>
   {% endif %}

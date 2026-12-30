@@ -1,6 +1,7 @@
 {% extends 'pages/stationery.html' %}
 {% block category %}Закрытый архив воспоминаний{% endblock %}
 {% block document %}
+{% if user.is_authenticated %}{% include 'pages/search.html' %}{% endif %}
 <div class="cover-page">
   <div>
     <div class="mono red">Фонд личных историй</div>
